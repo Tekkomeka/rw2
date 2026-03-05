@@ -144,6 +144,12 @@
 	var/nsfw_ooc_extra_img_link
 	var/erpprefs = null
 
+	// Cached version
+	var/flavortext_cached = ""
+	var/nsfwflavortext_cached = ""
+	var/ooc_notes_cached = ""
+	var/erpprefs_cached = ""
+
 	var/list/img_gallery = list()
 	var/list/nsfw_img_gallery = list()
 
