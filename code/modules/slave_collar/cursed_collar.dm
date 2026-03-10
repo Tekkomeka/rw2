@@ -11,10 +11,12 @@
 	slot_flags = ITEM_SLOT_NECK
 	body_parts_covered = NECK
 	resistance_flags = INDESTRUCTIBLE
+	leashable = TRUE
 	var/mob/living/carbon/human/victim = null
 	var/datum/mind/collar_master = null
 	var/silenced = FALSE
 	var/applying = FALSE
+	var/sex_actions_allowed = FALSE
 
 /obj/item/clothing/neck/roguetown/cursed_collar/attack(mob/living/carbon/human/C, mob/living/user)
 	if(!istype(C))
@@ -39,7 +41,7 @@
 		surrender_mod = 0.5
 
 	applying = TRUE
-	if(do_mob(user, C, 50 * surrender_mod))
+	if(do_mob(user, C, 10 SECONDS * surrender_mod))
 		playsound(loc, 'sound/foley/equip/equip_armor_plate.ogg', 30, TRUE, -2)
 
 		// Get or create collar master datum first
@@ -70,7 +72,6 @@
 	collar_master = user.mind
 	to_chat(user, span_userdanger("You feel the collar being imprinted with your will."))
 
-
 /obj/item/clothing/neck/roguetown/cursed_collar/equipped(mob/living/carbon/human/user, slot)
 	. = ..()
 	if(slot != SLOT_NECK)
@@ -90,12 +91,6 @@
 		user.dropItemToGround(src, force = TRUE)
 		return
 
-	if(alert(user, "Submit to the collar's control?", "Cursed Collar", "Yes!", "No") != "Yes!")
-		user.visible_message(span_warning("[user] resists the collar's control."))
-		to_chat(user, span_warning("Your defiant will prevents the collar from binding to you!"))
-		user.dropItemToGround(src, force = TRUE)
-		return
-
 	// Now send the collar gain signal
 	SEND_SIGNAL(user, COMSIG_CARBON_GAIN_COLLAR, src)
 	ADD_TRAIT(src, TRAIT_NODROP, CURSED_ITEM_TRAIT)
@@ -111,6 +106,7 @@
 	. = ..()
 	if(!user)
 		return
+	allow_self_unequip = TRUE
 	SEND_SIGNAL(user, COMSIG_CARBON_LOSE_COLLAR)
 
 	// Find and remove from any collar master's pet list

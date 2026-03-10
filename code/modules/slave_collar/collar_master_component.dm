@@ -24,6 +24,7 @@ GLOBAL_LIST_EMPTY(collar_masters)
 /datum/component/collar_master
 	var/datum/mind/mindparent
 	var/list/my_pets = list()
+	var/list/submissive_pets = list()
 	var/list/temp_selected_pets = list()
 	var/listening = FALSE
 	var/deny_orgasm = FALSE
@@ -113,6 +114,14 @@ GLOBAL_LIST_EMPTY(collar_masters)
 		to_chat(pet, span_warning("The collar refuses to clasp shut."))
 		pet.dropItemToGround(collar, force = TRUE)
 		return FALSE
+
+	if(alert(pet, "Submit to the collar's control completely? (LEWD ACTS ENABLED)", "Cursed Collar", "No", "Yes!") != "Yes!")
+		pet.visible_message(span_warning("[pet]'s will resists the collar's control... but only slightly."))
+		collar.sex_actions_allowed = FALSE
+	else
+		collar.sex_actions_allowed = TRUE
+
+	collar.allow_self_unequip = FALSE
 
 	to_chat(pet, span_notice("Your collar pulses, reinforcing your master's control..."))
 	SEND_SIGNAL(pet, COMSIG_CARBON_GAIN_COLLAR, collar)
