@@ -102,6 +102,7 @@ GLOBAL_LIST_INIT(church_positions, list(
 	"Mortician",
 	"Keeper",
 	"Templar",
+	"Penitent",
 	"Druid",
 	"Martyr",
 ))

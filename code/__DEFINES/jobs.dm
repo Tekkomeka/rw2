@@ -281,6 +281,7 @@
 #define JDO_CHURCHLING 14
 #define JDO_KEEPER 14.1
 #define JDO_GRAVEMAN 15
+#define JDO_PENITENT 16
 
 #define JDO_MERCHANT 17
 #define JDO_SHOPHAND 17.1
@@ -366,7 +367,8 @@
 	/datum/job/roguetown/druid,\
 	/datum/job/roguetown/monk,\
 	/datum/job/roguetown/priest,\
-	/datum/job/roguetown/templar
+	/datum/job/roguetown/templar,\
+	/datum/job/roguetown/penitent
 
 #define PEASANT_ROLES \
 	/datum/job/roguetown/villager,\
