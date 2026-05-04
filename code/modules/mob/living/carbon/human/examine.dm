@@ -1324,4 +1324,3 @@
 			gang_text = span_userdanger ("Blortz Volves scum! Enemy!")
 
 	return gang_text
-

@@ -13,6 +13,11 @@
 			ADD_TRAIT(recipient, TRAIT_ARCYNE_T1, TRAIT_GENERIC)
 			recipient.mind?.adjust_spellpoints(3)
 	else
+		// Grant T1 arcyne access for subclasses that already have arcane skill (e.g. Miscreant Magic Bricks)
+		// so they can actually pick spells from learnspell — without this, spell tier stays at 0
+		if (!HAS_TRAIT(recipient, TRAIT_MEDIUMARMOR) && !HAS_TRAIT(recipient, TRAIT_HEAVYARMOR) && !HAS_TRAIT(recipient, TRAIT_DODGEEXPERT) && !HAS_TRAIT(recipient, TRAIT_CRITICAL_RESISTANCE))
+			if (!HAS_TRAIT(recipient, TRAIT_ARCYNE_T1) && !HAS_TRAIT(recipient, TRAIT_ARCYNE_T2) && !HAS_TRAIT(recipient, TRAIT_ARCYNE_T3) && !HAS_TRAIT(recipient, TRAIT_ARCYNE_T4))
+				ADD_TRAIT(recipient, TRAIT_ARCYNE_T1, TRAIT_GENERIC)
 		recipient.mind?.adjust_spellpoints(3) // 3 extra spellpoints since you don't get any spell point from the skill anymore
 	
 /datum/virtue/combat/devotee
