@@ -1,3 +1,6 @@
+/mob/living/carbon/human
+	var/changed_noble_status = FALSE
+
 /obj/structure/ritualcircle
 	name = "ritual circle"
 	desc = ""
@@ -27,6 +30,7 @@
 	icon_state = "astrata_chalky" // the icon state, so, the sprite the runes use on the floor. As of making, we have 6, each needs an active/inactive state.
 	desc = "A Holy Rune of Astrata. Warmth irradiates from the rune." // description on examine
 	var/solarrites = list("Guiding Light") // This is important - This is the var which stores every ritual option available to a ritualist - Ideally, we'd have like, 3 for each God. Right now, just 1.
+	var/prelaterites = list("Elevation", "Abasement")
 
 /obj/structure/ritualcircle/astrata/attack_hand(mob/living/user)
 	if(!..())
@@ -40,7 +44,17 @@
 	if(user.has_status_effect(/datum/status_effect/debuff/ritesexpended))
 		to_chat(user,span_smallred("I have performed enough rituals for the day... I must rest before communing more.")) // If you have already done a ritual in the last 30 minutes, you cannot do another.
 		return
-	var/riteselection = input(user, "Rituals of the Sun", src) as null|anything in solarrites // When you use a open hand on a rune, It'll give you a selection of all the rites available from that rune
+
+	var/list/available_rites = list()
+
+	if(user.patron?.type == /datum/patron/divine/astrata)
+		available_rites += solarrites
+
+	if(HAS_TRAIT(user, TRAIT_CHOSEN))
+		available_rites += prelaterites
+
+
+	var/riteselection = input(user, "Rituals of the Sun", src) as null|anything in available_rites // When you use a open hand on a rune, It'll give you a selection of all the rites available from that rune
 	switch(riteselection) // rite selection goes in this section, try to do something fluffy. Presentation is most important here, truthfully.
 		if("Guiding Light") // User selects Guiding Light, begins the stuff for it
 			if(do_after(user, 50)) // just flavor stuff before activation
@@ -62,6 +76,162 @@
 						user.apply_status_effect(/datum/status_effect/debuff/ritesexpended)
 						spawn(120)
 							icon_state = "astrata_chalky"
+		if("Elevation")
+			if(!Adjacent(user))
+				to_chat(user, span_smallred("I need to be closer to the rune to perform this ritual."))
+				return
+			var/list/valids_on_rune = list()
+			for(var/mob/living/carbon/human/peep in range(0, loc))
+				if(HAS_TRAIT(peep, TRAIT_NOBLE))
+					continue
+				if(peep.changed_noble_status)
+					continue
+				valids_on_rune += peep
+			if(!valids_on_rune.len)
+				to_chat(user, span_smallred("There are no valid targets on the rune."))
+				return
+			var/mob/living/carbon/human/target = input(user, "Choose a host") as null|anything in valids_on_rune
+			if(!target || QDELETED(target) || target.loc != loc)
+				return
+			if(!locate(/obj/item/reagent_containers/lux) in loc)
+				to_chat(user, span_red("The ritual needs a piece of LUX offered as a sacrifice.")) // Minor price, but something that at least makes the Prelate go 'hmm.. is this guy really worth it?'
+				return
+			if(target.mind?.assigned_role in GLOB.church_positions)
+				to_chat(user, span_red("This one has already sworn themselves to the Church!"))
+				return
+			if(HAS_TRAIT(target, TRAIT_PSYDONITE)) // no nobility for you, Psy-chud! This is so the Inquisition doesn't get nobled since I don't believe it makes sense, they are *kinda* clergy.
+				to_chat(user, span_red("This one's fervent and unshakable faith in The One prevents them from receiving Astrata's gift."))
+				return
+			if(target.name in GLOB.excommunicated_players || HAS_TRAIT(target, TRAIT_EXCOMMUNICATED))
+				to_chat(user, span_red("This one has been excommunicated from the Church!"))
+				return
+			if(target.name in GLOB.outlawed_players || HAS_TRAIT(target, TRAIT_OUTLAW))
+				to_chat(user, span_red("Astrata shall not grant nobility to anyone who defies her decrees!"))
+				return
+			user.say("ASTRATA, SOVEREIGN OF THE WORLD!")
+			if(target.patron?.type == /datum/patron/inhumen/matthios)
+				to_chat(target, span_cultsmall("I can feel someone's eyes upon me.."))
+			if(!do_after(user, 5 SECONDS))
+				return
+			user.say("MISTRESS OF ORDER! ARBITRATOR OF RIGHT!")		
+			if(!do_after(user, 5 SECONDS))
+				return
+			user.say("GAZE DOWN UPON THIS WORTHY ONE!")
+			if(!do_after(user, 5 SECONDS))
+				return
+			user.say("AND GRANT THEM YOUR HIGHEST HONOR!")
+			icon_state = "astrata_active"
+			elevation(target, user)
+			spawn(120)
+				icon_state = "astrata_chalky"
+		if("Abasement")
+			if(!Adjacent(user))
+				to_chat(user, span_smallred("I need to be closer to the rune to perform this ritual."))
+				return
+			var/list/valids_on_rune = list()
+			for(var/mob/living/carbon/human/peep in range(0, loc))
+				if(!(HAS_TRAIT(peep, TRAIT_NOBLE) || HAS_TRAIT(peep, TRAIT_DEFILED_NOBLE) || HAS_TRAIT(peep, TRAIT_DISGRACED_NOBLE)))
+					continue
+				if(peep.changed_noble_status)
+					continue
+				valids_on_rune += peep
+			if(!valids_on_rune.len)
+				to_chat(user, span_smallred("There are no valid targets on the rune."))
+				return
+			var/mob/living/carbon/human/target = input(user, "Choose a host") as null|anything in valids_on_rune
+			if(!target || QDELETED(target) || target.loc != loc)
+				return
+			user.say("ASTRATA, SOVEREIGN OF THE WORLD!")
+			if(!do_after(user, 5 SECONDS))
+				return			
+			user.say("MISTRESS OF ORDER! ARBITRATOR OF RIGHT!")
+			if(!do_after(user, 5 SECONDS))
+				return
+			user.say("WE BECKON! GAZE DOWN UPON THIS UNWORTHY ONE!")
+			if(!do_after(user, 5 SECONDS))
+				return
+			user.say("AND STRIP THEM OF THEIR UNDESERVED HONORS!")
+			if(!do_after(user, 5 SECONDS))
+				return
+			icon_state = "astrata_active"
+			abasement(target, user)
+			spawn(120)
+				icon_state = "astrata_chalky"			
+
+/obj/structure/ritualcircle/astrata/proc/elevation(mob/living/carbon/human/target, mob/living/carbon/human/user)
+	if(!target || QDELETED(target) || target.loc != loc)
+		to_chat(user, "Selected target is not on the rune! [target.p_they(TRUE)] must be directly on top of the rune to receive Astrata's gift.")
+		return
+	var/prompt = alert(target, "Do you accept Astrata's gift?","ASTRATA DEMANDS YOUR ANSWER!", "I accept.", "I refuse.")
+	if(prompt == "I accept.")
+		playsound(loc, 'sound/magic/astrata_choir.ogg', 85, FALSE, -1)
+		to_chat(target, span_userdanger("I can feel the white-hot LUX make its way into my veins! My blood burnt out to be blue!"))
+		ADD_TRAIT(target, TRAIT_NOBLE, TRAIT_GENERIC)
+		loc.visible_message(span_cult("The LUX turns white-hot and enters [target]'s veins!"))
+		target.Stun(60)
+		target.Knockdown(60)
+		to_chat(target, span_userdanger("UNIMAGINABLE PAIN!"))
+		target.apply_damage(15, BURN, BODY_ZONE_HEAD) // 'Unimaginable Pain'? Nae! Tis' but 15 burn.
+		target.flash_fullscreen("whiteflash")
+		sleep(5)
+		priority_announce("[user.real_name] has elevated [target.real_name] into the blessed ranks of the Nobility! Their blood runs blue!", title = "BLESSED DAE!", sound = 'sound/misc/bell.ogg')
+		if(target.patron?.type == /datum/patron/inhumen/matthios)
+			target.add_stress(/datum/stressevent/matthios_noblement)
+		else if(target.patron?.type == /datum/patron/divine/astrata)
+			to_chat(target, span_cult("I can feel the warmth of Astrata upon me..."))
+			target.add_stress(/datum/stressevent/astrata_noblement)
+		else
+			to_chat(target, span_cult("I can feel the light of Astrata upon me..."))
+			target.add_stress(/datum/stressevent/neutral_noblement)
+		switch(target.social_rank)
+			if(1)
+				to_chat(target, span_boldnotice("I have risen exponentially into the ranks of the Nobility! This is a grand TRIUMPH!"))
+				target.adjust_triumphs(5)
+			if(2)
+				to_chat(target, span_boldnotice("I have risen greatly into the ranks of the Nobility! This is a great TRIUMPH!"))
+				target.adjust_triumphs(3)
+			if(3)
+				to_chat(target, span_boldnotice("I have entered the ranks of the Nobility! This is a TRIUMPH!"))
+				target.adjust_triumphs(1)
+		user.apply_status_effect(/datum/status_effect/debuff/ritesexpended) // Rites expended only if the guy accepts, I feel it's only fair.
+		message_admins("PROMOTION: [user.real_name] ([user.ckey]) has granted nobility to [target.real_name] ([target.ckey])") 
+		log_game("PROMOTION: [user.real_name] ([user.ckey]) has granted nobility to [target.real_name] ([target.ckey])")
+		target.changed_noble_status = TRUE // what if... you had ONE CHANCE, ONE OPPORTUNITY...
+
+	else if(prompt == "I refuse.")
+		loc.visible_message(span_boldred("[target] refuses Astrata's gift. The light grows malignant...!"))
+		target.Stun(30)
+		target.Knockdown(30)
+		sleep(5)
+		to_chat(target, span_danger("YOU DARE REJECT MY GIFT!? YOU SHALL BURN FOR YOUR INSOLENCE!"))
+		target.adjustFireLoss(25)
+		target.fire_act(1,10)
+		loc.visible_message(span_boldred("[target] is set aflame by Astrata's wrath!"))
+
+/obj/structure/ritualcircle/astrata/proc/abasement(mob/living/carbon/human/target, mob/living/carbon/human/user)
+	if(!target || QDELETED(target) || target.loc != loc)
+		to_chat(user, "Selected target is not on the rune! [target.p_they(TRUE)] must be directly on top of the rune to have their nobility stripped.")
+		return
+	target.Stun(50)
+	target.Knockdown(50)
+	target.Jitter(50)
+	loc.visible_message(span_boldred("[target] shakes and thrashes around violently as yellow flames begin licking away at [target.p_their(TRUE)] skin!"))
+	REMOVE_TRAIT(target, TRAIT_NOBLE, TRAIT_GENERIC)
+	REMOVE_TRAIT(target, TRAIT_NOBLE, TRAIT_VIRTUE)
+	REMOVE_TRAIT(target, TRAIT_NOBLE, JOB_TRAIT)
+	REMOVE_TRAIT(target, TRAIT_DEFILED_NOBLE, TRAIT_GENERIC)
+	REMOVE_TRAIT(target, TRAIT_DISGRACED_NOBLE, TRAIT_GENERIC) // Total TRAIT_NOBLE Death.
+	sleep(5)
+	to_chat(target, span_danger("YOU ARE UNWORTHY OF MY GRACE!"))
+	loc.visible_message(span_warning("[target] is set aflame by Astrata's wrath!"))
+	to_chat(target, span_userdanger("UNIMAGINABLE PAIN!"))
+	target.adjustFireLoss(25)
+	target.fire_act(1,10)
+	priority_announce("[user.real_name] has stripped [target.real_name] of their nobility! They have fallen from Astrata's grace!", title = "SHAMEFUL DAE!", sound = 'sound/misc/excomm.ogg')
+	message_admins("DEMOTION: [user.real_name] ([user.ckey]) has stripped nobility from [target.real_name] ([target.ckey])") // is it reeeally needed? unsure, but eh, worth it for the logs
+	log_game("DEMOTION: [user.real_name] ([user.ckey]) has stripped nobility from [target.real_name] ([target.ckey])")	
+	user.apply_status_effect(/datum/status_effect/debuff/ritesexpended)
+	target.changed_noble_status = TRUE // what if... you had ONE CHANCE, ONE OPPORTUNITY...
 
 /obj/structure/ritualcircle/astrata/proc/guidinglight(src)
 	var/ritualtargets = view(7, loc) // Range of 7 from the source, which is the rune
@@ -70,7 +240,6 @@
 		to_chat(target,span_cultsmall("Astrata's light guides me forward, drawn to me by the Ritualist's pyre!"))
 		playsound(target, 'sound/magic/holyshield.ogg', 80, FALSE, -1) // Cool sound!
 // If you want to review a more complicated one, Undermaiden's Bargain is probs the most complicated of the starting set. - Have fun! - Onutsio 🏳️‍⚧️
-
 
 /obj/structure/ritualcircle/noc
 	name = "Rune of the Moon"
