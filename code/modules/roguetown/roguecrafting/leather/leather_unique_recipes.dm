@@ -131,14 +131,14 @@
 	tools = list(/obj/item/needle)
 	craftdiff = 6	//Can be a bit strong, reduce to 5 if too high.
 
-/datum/crafting_recipe/roguetown/leather/unique/crafteast
-	name = "decorated dobo robe"
-	result = list(/obj/item/clothing/suit/roguetown/armor/basiceast/crafteast)
+
+/datum/crafting_recipe/roguetown/leather/unique/captainrobe
+	name = "eastern flowery robe"
+	result = list(/obj/item/clothing/suit/roguetown/armor/basiceast/captainrobe)
 	reqs = list(
-		/obj/item/natural/hide/cured = 2,
-		/obj/item/reagent_containers/food/snacks/tallow = 1,
-		/obj/item/natural/fibers = 2,
-		/obj/item/clothing/suit/roguetown/armor/basiceast = 1)
+		/obj/item/natural/hide/cured = 4,
+		/obj/item/reagent_containers/food/snacks/tallow = 2,
+		/obj/item/natural/fibers = 4,
+		/obj/item/clothing/suit/roguetown/armor/basiceast/crafteast = 1)
 	tools = list(/obj/item/needle)
 	craftdiff = 5
-
