@@ -67,6 +67,65 @@
 	pixel_y = 0
 	pixel_x = -32
 
+/obj/structure/roguemachine/scomm/garrison
+	name = "Garrison SCOM"
+	desc = "This SCOM uniquely allows broadcasting over the garrison line, but it is utterly the same otherwise."
+	garrisonline = TRUE
+	color = "#ccffcc"
+
+/obj/structure/roguemachine/scomm/garrison/r
+	pixel_y = 0
+	pixel_x = 32
+
+/obj/structure/roguemachine/scomm/garrison/l
+	pixel_y = 0
+	pixel_x = -32
+
+/obj/structure/roguemachine/scomm/garrison/Hear(message, atom/movable/speaker, message_language, raw_message, radio_freq, list/spans, message_mode, original_message)
+	if(speaker.loc != loc)
+		return
+	if(!ishuman(speaker))
+		return
+	if(!listening)
+		return
+	if(last_cheese && (last_cheese + CHEESE_QUIET_TIME >= world.time))
+		to_chat(speaker, span_warning("The rats seems to be busy nibbling on something!"))
+		return
+	if(!raw_message)
+		return
+	var/mob/living/carbon/human/H = speaker
+	var/usedcolor = H.voice_color
+	if(H.voicecolor_override)
+		usedcolor = H.voicecolor_override
+	if(calling)
+		if(calling.calling == src)
+			playsound(src, 'sound/vo/mobs/rat/rat_life.ogg', 100, TRUE, -1)
+			calling.repeat_message(raw_message, src, usedcolor, message_language)
+		return
+	if(!garrisonline)
+		to_chat(speaker, span_warning("You speak into it, but the rats do not stir or move. You feel only silence, and you deliver only silence."))
+		return
+	if(world.time < last_message + NORMAL_SCOM_PER_MESSAGE_DELAY)
+		var/time_remaining = round((last_message + NORMAL_SCOM_PER_MESSAGE_DELAY - world.time) / 10)
+		to_chat(speaker, span_warning("The SCOM's rats are still recovering. Wait [time_remaining] more second[time_remaining != 1 ? "s" : ""]."))
+		return
+	last_message = world.time
+	if(length(raw_message) > 100)
+		raw_message = "<small>[raw_message]</small>"
+	playsound(src, 'sound/vo/mobs/rat/rat_life.ogg', 100, TRUE, -1)
+	raw_message = "<span style='color: [GARRISON_SCOM_COLOR]'>[raw_message]</span>"
+	addtimer(CALLBACK(src, PROC_REF(broadcast_garrison_line), raw_message, usedcolor, message_language), NORMAL_SCOM_TRANSMISSION_DELAY)
+
+/obj/structure/roguemachine/scomm/garrison/proc/broadcast_garrison_line(raw_message, usedcolor, datum/language/message_language)
+	for(var/obj/item/scomstone/garrison/S in SSroguemachine.scomm_machines)
+		S.repeat_message(raw_message, src, usedcolor, message_language)
+	for(var/obj/item/scomstone/bad/garrison/S in SSroguemachine.scomm_machines)
+		S.repeat_message(raw_message, src, usedcolor, message_language)
+	for(var/obj/structure/roguemachine/scomm/S in SSroguemachine.scomm_machines)
+		if(S.garrisonline && S != src)
+			S.repeat_message(raw_message, src, usedcolor, message_language)
+	SSroguemachine.crown?.repeat_message(raw_message, src, usedcolor, message_language)
+
 /obj/structure/roguemachine/scomm/examine(mob/user)
 	. = ..()
 	. += span_small("The normal line has a delay of [NORMAL_SCOM_TRANSMISSION_DELAY / 10] seconds. The premium garrison line does not suffer from this limitation.")
@@ -330,8 +389,14 @@
 		to_chat(speaker, span_warning("The rats seems to be busy nibbling on something!"))
 		return
 	if(world.time < last_message + NORMAL_SCOM_PER_MESSAGE_DELAY)
-		var/time_remaining = round((last_message + NORMAL_SCOM_PER_MESSAGE_DELAY - world.time) / 10)
-		to_chat(speaker, span_warning("The SCOM's rats are still recovering. Wait [time_remaining] more second[time_remaining != 1 ? "s" : ""]."))
+		// Below is the original message and such. Leaving it here in case we want to change things in the future.
+		// var/time_remaining = round((last_message + NORMAL_SCOM_PER_MESSAGE_DELAY - world.time) / 10)
+		// to_chat(speaker, span_warning("The SCOM's rats are still recovering. Wait [time_remaining] more second[time_remaining != 1 ? "s" : ""]."))
+		if(calling)
+			var/time_remaining = round((last_message + NORMAL_SCOM_PER_MESSAGE_DELAY - world.time) / 10)
+			to_chat(speaker, span_warning("The SCOM's rats are still recovering. Wait [time_remaining] more second[time_remaining != 1 ? "s" : ""]."))
+		else
+			to_chat(speaker, span_warning("You speak into it, but the rats do not stir or move. You feel only silence, and you deliver only silence."))
 		return
 	var/mob/living/carbon/human/H = speaker
 	var/usedcolor = H.voice_color
@@ -340,10 +405,12 @@
 	// Update last message time
 	last_message = world.time
 	// Feedback to indicate successful sending
-	playsound(src, 'sound/vo/mobs/rat/rat_life.ogg', 100, TRUE, -1)
+	// playsound(src, 'sound/vo/mobs/rat/rat_life.ogg', 100, TRUE, -1)
+
 	if(raw_message)
 		if(calling)
 			if(calling.calling == src)
+				playsound(src, 'sound/vo/mobs/rat/rat_life.ogg', 100, TRUE, -1)
 				calling.repeat_message(raw_message, src, usedcolor, message_language)
 			return
 		if(length(raw_message) > 100) //When these people talk too much, put that shit in slow motion, yeah
@@ -356,8 +423,14 @@
 		if(message_affix)
 			raw_message = "[raw_message][message_affix]"
 
-		if(garrisonline)
+		/*
+		SCOM repeats the message that it receives. People may still speak to a SCOM, but nothing will happen.
+		if(garrisonline)	
+			// This is for Garrison SCOM messages.
+			playsound(src, 'sound/vo/mobs/rat/rat_life.ogg', 100, TRUE, -1)
 			raw_message = "<span style='color: [GARRISON_SCOM_COLOR]'>[raw_message]</span>" //Prettying up for Garrison line
+
+			// Side note, this can be optimized better if we decide SCOM good.
 			for(var/obj/item/scomstone/garrison/S in SSroguemachine.scomm_machines)
 				S.repeat_message(raw_message, src, usedcolor, message_language)
 			for(var/obj/item/scomstone/bad/garrison/S in SSroguemachine.scomm_machines)
@@ -368,7 +441,10 @@
 			SSroguemachine.crown?.repeat_message(raw_message, src, usedcolor, message_language)
 			return
 		else
+			// This is for regular SCOM messages.
+			playsound(src, 'sound/vo/mobs/rat/rat_life.ogg', 100, TRUE, -1)
 			addtimer(CALLBACK(src, PROC_REF(repeat_message_scom), raw_message, usedcolor, message_language), NORMAL_SCOM_TRANSMISSION_DELAY)
+		*/
 
 // Repeat message for normal SCOM. Meant to be used in a callback with delay
 /obj/structure/roguemachine/scomm/proc/repeat_message_scom(raw_message, usedcolor, message_language)
