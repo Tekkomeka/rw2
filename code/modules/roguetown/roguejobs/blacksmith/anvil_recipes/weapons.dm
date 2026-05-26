@@ -1,7 +1,6 @@
 /datum/anvil_recipe/weapons
 	abstract_type = /datum/anvil_recipe/weapons
 	appro_skill = /datum/skill/craft/weaponsmithing  // inheritance yay !!
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/aalloy
 	abstract_type = /datum/anvil_recipe/weapons/aalloy
@@ -361,7 +360,6 @@
 	req_blade = /obj/item/blade/iron_mace
 	additional_items = list(/obj/item/grown/log/tree/stick)
 	created_item = /obj/item/rogueweapon/mace/warhammer
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/iron/spear
 	name = "Spear, Iron (+1 Small Log)"
@@ -532,7 +530,6 @@
 	req_blade = /obj/item/blade/steel_mace
 	additional_items = list(/obj/item/ingot/steel)
 	created_item = /obj/item/rogueweapon/mace/warhammer/steel
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/steel/greatsword
 	name = "Greatsword, Steel (+2 Steel)"
@@ -852,7 +849,6 @@
 	additional_items = list(/obj/item/grown/log/tree/stick, /obj/item/grown/log/tree/stick)
 	created_item = /obj/item/ammo_casing/caseless/rogue/bolt
 	createditem_num = 10
-	i_type = "Ammo"
 	craftdiff = 1
 
 /datum/anvil_recipe/weapons/aalloy/bolts
@@ -860,7 +856,6 @@
 	additional_items = list(/obj/item/grown/log/tree/stick, /obj/item/grown/log/tree/stick)
 	created_item = /obj/item/ammo_casing/caseless/rogue/bolt/aalloy
 	createditem_num = 10
-	i_type = "Ammo"
 	craftdiff = 1
 
 /datum/anvil_recipe/weapons/paalloy/bolts
@@ -868,7 +863,6 @@
 	additional_items = list(/obj/item/grown/log/tree/stick, /obj/item/grown/log/tree/stick)
 	created_item = /obj/item/ammo_casing/caseless/rogue/bolt/paalloy
 	createditem_num = 10
-	i_type = "Ammo"
 	craftdiff = 1
 
 /datum/anvil_recipe/weapons/iron/bluntbolts
@@ -876,14 +870,12 @@
 	additional_items = list(/obj/item/grown/log/tree/stick, /obj/item/grown/log/tree/stick)
 	created_item = /obj/item/ammo_casing/caseless/rogue/bolt/blunt
 	createditem_num = 10
-	i_type = "Ammo"
 
 /datum/anvil_recipe/weapons/iron/bluntbolts
 	name = "Bolts, Blunt (+2 Stick) (x10)"
 	additional_items = list(/obj/item/grown/log/tree/stick, /obj/item/grown/log/tree/stick)
 	created_item = /obj/item/ammo_casing/caseless/rogue/bolt/blunt
 	createditem_num = 10
-	i_type = "Ammo"
 
 // BOW
 
@@ -892,28 +884,24 @@
 	additional_items = list(/obj/item/grown/log/tree/stick, /obj/item/grown/log/tree/stick)
 	created_item = /obj/item/ammo_casing/caseless/rogue/arrow/iron
 	createditem_num = 10
-	i_type = "Ammo"
 
 /datum/anvil_recipe/weapons/aalloy/arrows
 	name = "Broadhead Arrows, Decrepit (+2 Stick) (x10)"
 	additional_items = list(/obj/item/grown/log/tree/stick, /obj/item/grown/log/tree/stick)
 	created_item = /obj/item/ammo_casing/caseless/rogue/arrow/iron/aalloy
 	createditem_num = 10
-	i_type = "Ammo"
 
 /datum/anvil_recipe/weapons/steel/arrows
 	name = "Bodkin Arrows, Steel (+2 Stick) (x10)"
 	additional_items = list(/obj/item/grown/log/tree/stick, /obj/item/grown/log/tree/stick)
 	created_item = /obj/item/ammo_casing/caseless/rogue/arrow/steel
 	createditem_num = 10
-	i_type = "Ammo"
 
 /datum/anvil_recipe/weapons/paalloy/arrows
 	name = "Bodkin Arrows, Ancient (+2 Stick) (x10)"
 	additional_items = list(/obj/item/grown/log/tree/stick, /obj/item/grown/log/tree/stick)
 	created_item = /obj/item/ammo_casing/caseless/rogue/arrow/steel/paalloy
 	createditem_num = 10
-	i_type = "Ammo"
 
 
 // SLING
@@ -922,25 +910,21 @@
 	name = "Sling Bullets, Iron (x10)"
 	created_item = /obj/item/ammo_casing/caseless/rogue/sling_bullet/iron
 	createditem_num = 10
-	i_type = "Ammo"
 
 /datum/anvil_recipe/weapons/bronze/slingbullets
 	name = "Sling Bullets, Bronze (x10)"
 	created_item = /obj/item/ammo_casing/caseless/rogue/sling_bullet/bronze
 	createditem_num = 10
-	i_type = "Ammo"
 
 /datum/anvil_recipe/weapons/aalloy/slingbullets
 	name = "Sling Bullets, Decrepit (x10)"
 	created_item = /obj/item/ammo_casing/caseless/rogue/sling_bullet/aalloy
 	createditem_num = 10
-	i_type = "Ammo"
 
 /datum/anvil_recipe/weapons/paalloy/slingbullets
 	name = "Sling Bullets, Ancient (x10)"
 	created_item = /obj/item/ammo_casing/caseless/rogue/sling_bullet/paalloy
 	createditem_num = 10
-	i_type = "Ammo"
 
 
 // UNIQUE
@@ -949,7 +933,6 @@
 	name = "Executioner's Sword (+2 Iron)"
 	additional_items = list(/obj/item/ingot/iron, /obj/item/ingot/iron)
 	created_item = /obj/item/rogueweapon/sword/long/exe
-	i_type = "Weapons"
 	craftdiff = 4
 
 
@@ -979,25 +962,91 @@
 /datum/anvil_recipe/weapons/holysteel/church_longsword
 	name = "Longsword, Templaric"
 	created_item = /obj/item/rogueweapon/sword/long/church
-	i_type = "Weapons"
+
 
 /datum/anvil_recipe/weapons/holysteel/church_spear
 	name = "Spear, Templaric (+1 Holy Steel)"
 	additional_items = list(/obj/item/ingot/steelholy)
 	created_item = /obj/item/rogueweapon/spear/holysee
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/holysteel/decasword
 	name = "Longsword, Decablessed (+1 Holy Steel)"
 	additional_items = list(/obj/item/ingot/steelholy)
 	created_item = /obj/item/rogueweapon/sword/long/undivided
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/holysteel/decashield
 	name = "Shield, Decablessed (+1 Holy Steel)"
 	additional_items = list(/obj/item/ingot/steelholy)
 	created_item = /obj/item/rogueweapon/shield/tower/holysee
-	i_type = "Weapons"
+
+/datum/anvil_recipe/weapons/holysteel/Astrasword
+	name = "Solar Judgement (+1 Holy Steel)"
+	additional_items = list(/obj/item/ingot/steelholy)
+	created_item = /obj/item/rogueweapon/sword/long/exe/astrata
+
+/datum/anvil_recipe/weapons/holysteel/Nocsabre
+	name = "Moonlight Khopesh"
+	created_item = /obj/item/rogueweapon/sword/sabre/nockhopesh
+
+/datum/anvil_recipe/weapons/holysteel/Nocflail
+	name = "Swift End"
+	created_item = /obj/item/rogueweapon/flail/sflail/necraflail
+
+/datum/anvil_recipe/weapons/holysteel/pestradagger
+	name = "Plaguebringer Sickle"
+	created_item = /obj/item/rogueweapon/huntingknife/idagger/steel/pestrasickle
+
+/datum/anvil_recipe/weapons/holysteel/MalMaul
+	name = "Kargrund Maul (+2 Holy Steel)"
+	additional_items = list(/obj/item/ingot/steelholy, /obj/item/ingot/steelholy)
+	created_item = /obj/item/rogueweapon/mace/maul/grand/malum
+
+/datum/anvil_recipe/weapons/holysteel/Denscythe
+	name = "Summer Scythe"
+	additional_items = list(/obj/item/ingot/steelholy, /obj/item/ingot/steelholy, /obj/item/grown/log/tree/small)
+	created_item = /obj/item/rogueweapon/halberd/bardiche/scythe
+
+/datum/anvil_recipe/weapons/holysteel/Xyxlash
+	name = "Cackle Lash (+3 Cured Leather)"
+	additional_items = list(/obj/item/natural/hide/cured, /obj/item/natural/hide/cured, /obj/item/natural/hide/cured)
+	created_item = /obj/item/rogueweapon/whip/xylix
+
+/datum/anvil_recipe/weapons/holysteel/Ravsword
+	name = "Censure (+2 Holy Steel)"
+	additional_items = list(/obj/item/ingot/steelholy, /obj/item/ingot/steelholy)
+	created_item = /obj/item/rogueweapon/greatsword/grenz/flamberge/ravox
+
+/datum/anvil_recipe/weapons/holysteel/EoraStab
+	name = "The Heartstring"
+	created_item = /obj/item/rogueweapon/sword/rapier/eora
+
+/datum/anvil_recipe/weapons/holysteel/EoraShoot
+	name = "Eoran Harp-bow (+1 Fiber)"
+	additional_items = list(/obj/item/natural/fibers)
+	created_item = /obj/item/gun/ballistic/revolver/grenadelauncher/bow/longbow/eora
+
+/datum/anvil_recipe/weapons/holysteel/AybssAxe
+	name = "Tidecleaver (+1 Holy Steel)"
+	additional_items = list(/obj/item/ingot/steelholy)
+	created_item = /obj/item/rogueweapon/stoneaxe/battle/abyssoraxe
+
+/datum/anvil_recipe/weapons/holysteel/NecraAxe
+	name = "Respite (+2 Holy Steel, +1 Small Log)"
+	additional_items = list(/obj/item/ingot/steelholy, /obj/item/ingot/steelholy, /obj/item/grown/log/tree/small)
+	created_item = /obj/item/rogueweapon/greataxe/steel/necran
+
+/datum/anvil_recipe/weapons/holysteel/EclipsSword
+	name = "Eclipsum Longsword (+1 Holy Steel)"
+	additional_items = list(/obj/item/ingot/steelholy)
+	created_item = /obj/item/rogueweapon/sword/long/holysee_lesser
+
+/datum/anvil_recipe/weapons/holysteel/EoraKnuck
+	name = "Close Caress"
+	created_item = /obj/item/rogueweapon/knuckles/eora
+
+/datum/anvil_recipe/weapons/holysteel/AbyssKuck
+	name = "Barotrauma"
+	created_item = /obj/item/rogueweapon/katar/abyssor
 
 // BLESSED SILVER
 
@@ -1005,74 +1054,61 @@
 	name = "Psydonic War Axe (+1 Blessed Silver, +1 Stick)"
 	created_item = /obj/item/rogueweapon/stoneaxe/battle/psyaxe
 	additional_items = list(/obj/item/ingot/silverblessed, /obj/item/grown/log/tree/stick)
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/poleaxe
 	name = "Psydonic Poleaxe (+2 Blessed Silver, +1 Small Log)"
 	additional_items = list(/obj/item/ingot/silverblessed, /obj/item/ingot/silverblessed, /obj/item/grown/log/tree/small)
 	created_item = /obj/item/rogueweapon/greataxe/psy
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/mace
 	name = "Psydonic Grand Mace (+1 Blessed Silver, +1 Small Log)"
 	created_item = /obj/item/rogueweapon/mace/goden/psy
 	additional_items = list(/obj/item/ingot/silverblessed, /obj/item/grown/log/tree/small)
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/spear
 	name = "Psydonic Spear (+1 Blessed Silver, +1 Small Log)"
 	created_item = /obj/item/rogueweapon/spear/psyspear
 	additional_items = list(/obj/item/ingot/silverblessed, /obj/item/grown/log/tree/small)
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/dagger
 	name = "Psydonic Dagger"
 	created_item = /obj/item/rogueweapon/huntingknife/idagger/silver/psydagger
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/shortsword
 	name = "Psydonic Shortsword"
 	created_item = /obj/item/rogueweapon/sword/short/psy
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/katar
 	name = "Psydonic Katar"
 	created_item = /obj/item/rogueweapon/katar/psydon
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/knuckles
 	name = "Psydonic Knuckledusters"
 	created_item = /obj/item/rogueweapon/knuckles/psydon
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/cudgel
 	name = "Psydonic Handmace"
 	created_item = /obj/item/rogueweapon/mace/cudgel/psy
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/halberd
 	name = "Psydonic Halberd (+2 Blessed Silver, +1 Small Log)"
 	created_item = /obj/item/rogueweapon/halberd/psyhalberd
 	additional_items = list(/obj/item/ingot/silverblessed, /obj/item/ingot/silverblessed, /obj/item/grown/log/tree/small)
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/gsword
 	name = "Psydonic Greatsword (+2 Blessed Silver)"
 	created_item = /obj/item/rogueweapon/greatsword/psygsword
 	additional_items = list(/obj/item/ingot/silverblessed, /obj/item/ingot/silverblessed)
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/sword
 	name = "Psydonic Longsword (+1 Blessed Silver)"
 	created_item = /obj/item/rogueweapon/sword/long/psysword
 	additional_items = list(/obj/item/ingot/silverblessed)
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/whip
 	name = "Psydonic Whip (+3 Cured Leather)"
 	created_item = /obj/item/rogueweapon/whip/psywhip_lesser
 	additional_items = list(/obj/item/natural/hide/cured, /obj/item/natural/hide/cured, /obj/item/natural/hide/cured)
-	i_type = "Weapons"
 
 /// BLESSED SILVER, BULLION VARIANTS - FALLBACK
 
@@ -1080,71 +1116,58 @@
 	name = "Psydonic War Axe (+1 Blessed Silver, +1 Stick)"
 	created_item = /obj/item/rogueweapon/stoneaxe/battle/psyaxe
 	additional_items = list(/obj/item/ingot/silverblessed/bullion, /obj/item/grown/log/tree/stick)
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/poleaxe/inq
 	name = "Psydonic Poleaxe (+2 Blessed Silver, +1 Small Log)"
 	additional_items = list(/obj/item/ingot/silverblessed/bullion, /obj/item/ingot/silverblessed/bullion, /obj/item/grown/log/tree/small)
 	created_item = /obj/item/rogueweapon/greataxe/psy
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/mace/inq
 	name = "Psydonic Grand Mace (+1 Blessed Silver, +1 Small Log)"
 	created_item = /obj/item/rogueweapon/mace/goden/psy
 	additional_items = list(/obj/item/ingot/silverblessed/bullion, /obj/item/grown/log/tree/small)
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/spear/inq
 	name = "Psydonic Spear (+1 Blessed Silver, +1 Small Log)"
 	created_item = /obj/item/rogueweapon/spear/psyspear
 	additional_items = list(/obj/item/ingot/silverblessed/bullion, /obj/item/grown/log/tree/small)
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/dagger/inq
 	name = "Psydonic Dagger"
 	created_item = /obj/item/rogueweapon/huntingknife/idagger/silver/psydagger
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/shortsword/inq
 	name = "Psydonic Shortsword"
 	created_item = /obj/item/rogueweapon/sword/short/psy
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/katar/inq
 	name = "Psydonic Katar"
 	created_item = /obj/item/rogueweapon/katar/psydon
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/knuckles/inq
 	name = "Psydonic Knuckles"
 	created_item = /obj/item/rogueweapon/knuckles/psydon
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/cudgel/inq
 	name = "Psydonic Handmace"
 	created_item = /obj/item/rogueweapon/mace/cudgel/psy
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/halberd/inq
 	name = "Psydonic Halberd (+2 Blessed Silver, +1 Small Log)"
 	created_item = /obj/item/rogueweapon/halberd/psyhalberd
 	additional_items = list(/obj/item/ingot/silverblessed/bullion, /obj/item/ingot/silverblessed/bullion, /obj/item/grown/log/tree/small)
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/gsword/inq
 	name = "Psydonic Greatsword (+2 Blessed Silver)"
 	created_item = /obj/item/rogueweapon/greatsword/psygsword
 	additional_items = list(/obj/item/ingot/silverblessed/bullion, /obj/item/ingot/silverblessed/bullion)
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/sword/inq
 	name = "Psydonic Longsword (+1 Blessed Silver)"
 	created_item = /obj/item/rogueweapon/sword/long/psysword
 	additional_items = list(/obj/item/ingot/silverblessed/bullion)
-	i_type = "Weapons"
 
 /datum/anvil_recipe/weapons/psy/whip/inq
 	name = "Psydonic Whip (+3 Cured Leather)"
 	created_item = /obj/item/rogueweapon/whip/psywhip_lesser
 	additional_items = list(/obj/item/natural/hide/cured, /obj/item/natural/hide/cured, /obj/item/natural/hide/cured)
-	i_type = "Weapons"
