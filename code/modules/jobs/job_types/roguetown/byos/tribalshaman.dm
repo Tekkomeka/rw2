@@ -27,7 +27,7 @@
 	// Can't get very far as a magician if you can't chant spells now can you?
 	vice_restrictions = list(/datum/charflaw/mute)
 
-	job_traits = list(TRAIT_MAGEARMOR, TRAIT_ARCYNE_T4, TRAIT_SEEPRICES, TRAIT_INTELLECTUAL, TRAIT_ALCHEMY_EXPERT, TRAIT_TRIBAL, TRAIT_DARKVISION)
+	job_traits = list(TRAIT_MAGEARMOR, TRAIT_ARCYNE_T4, TRAIT_SEEPRICES, TRAIT_INTELLECTUAL, TRAIT_ALCHEMY_EXPERT, TRAIT_TRIBAL, TRAIT_DARKVISION, TRAIT_PASSTABLE)
 	job_subclasses = list(
 		/datum/advclass/courtmage
 	)
@@ -66,6 +66,8 @@
 
 /datum/outfit/job/roguetown/tribalshaman
 	has_loadout = TRUE
+	allowed_patrons = list(/datum/patron/dragon)
+	default_patron = /datum/patron/dragon
 
 /datum/outfit/job/roguetown/tribalshaman/choose_loadout(mob/living/carbon/human/H)
 	. = ..()
@@ -102,3 +104,10 @@
 		/obj/item/book/spellbook,
 		/obj/item/rogueweapon/huntingknife/idagger/silver/arcyne
 	)
+/datum/job/roguetown/tribalshaman/after_spawn(mob/living/L, mob/M, latejoin = TRUE)
+	..();
+	if(L)
+		var/mob/living/carbon/human/H = L
+		if(!H.mind)
+			return
+		H.ambushable = FALSE
