@@ -115,7 +115,8 @@
 		return I.attack(src, user)
 	if(istype(I, /obj/item/leash))
 		return I.attack(src, user)
-	if(!user.cmode)
+	var/can_targeted_surgery = (user.used_intent?.type != INTENT_GRAB)
+	if(!user.cmode && can_targeted_surgery)
 		var/try_to_fail = istype(user.rmb_intent, /datum/rmb_intent/strong)
 		var/list/possible_steps = list()
 		for(var/datum/surgery_step/surgery_step as anything in GLOB.surgery_steps)
@@ -1085,9 +1086,6 @@
 	if(status_flags & GODMODE)
 		return
 	if(stat != DEAD)
-		if(health <= HEALTH_THRESHOLD_NEARDEATH && HAS_TRAIT(src, TRAIT_DEATHBARGAIN))
-			src.apply_status_effect(/datum/status_effect/buff/undermaidenbargainheal)
-			return
 		if(health <= HEALTH_THRESHOLD_DEAD && !HAS_TRAIT(src, TRAIT_NODEATH))
 			INVOKE_ASYNC(src, PROC_REF(emote), "deathgurgle")
 			death()

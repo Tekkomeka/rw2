@@ -1107,6 +1107,62 @@
 	desc = "The shard of the great comet had inspired me to ENDURE."
 	icon_state = "censerbuff"
 
+/datum/status_effect/buff/necran_realm_stride
+	id = "necran_realm_stride"
+	alert_type = /atom/movable/screen/alert/status_effect/buff/necran_realm_stride
+	duration = -1
+	status_type = STATUS_EFFECT_REPLACE
+	effectedstats = list(STATKEY_SPD = 4)
+	tick_interval = 5 SECONDS
+
+/datum/status_effect/buff/necran_realm_stride/process()
+	.=..()
+	var/area/rogue/our_area = get_area(owner)
+	if(isnull(our_area) || !(our_area.necra_area))
+		owner.remove_status_effect(src)
+
+/atom/movable/screen/alert/status_effect/buff/necran_realm_stride
+	name = "Undermaiden's Stride"
+	desc = "My familiarity of this realm quickens my steps."
+	icon_state = "buff"
+
+/// Applied when a Necran enters Death's Precipice. Persists while in the realm; lingers for 5 minutes after leaving.
+/datum/status_effect/buff/necra_realm_presence
+	id = "necra_realm_presence"
+	alert_type = /atom/movable/screen/alert/status_effect/buff/necra_realm_presence
+	duration = -1
+	status_type = STATUS_EFFECT_REPLACE
+	tick_interval = 5 SECONDS
+	/// World time when the Necran last left the realm. -1 means currently in the realm.
+	var/exit_world_time = -1
+
+/datum/status_effect/buff/necra_realm_presence/on_apply()
+	. = ..()
+	owner.add_stress(/datum/stressevent/necra_realm_peace)
+	to_chat(owner, span_cultsmall("The Undermaiden's realm settles over you with a deep and sacred calm. Her domain embraces you."))
+
+/datum/status_effect/buff/necra_realm_presence/process()
+	. = ..()
+	var/area/rogue/our_area = get_area(owner)
+	if(!isnull(our_area) && our_area.necra_area)
+		exit_world_time = -1
+		owner.add_stress(/datum/stressevent/necra_realm_peace)
+	else
+		if(exit_world_time == -1)
+			exit_world_time = world.time
+		else if(world.time >= exit_world_time + 30 SECONDS)
+			owner.remove_status_effect(src)
+			return PROCESS_KILL
+
+/datum/status_effect/buff/necra_realm_presence/on_remove()
+	. = ..()
+	owner.remove_stress(/datum/stressevent/necra_realm_peace)
+
+/atom/movable/screen/alert/status_effect/buff/necra_realm_presence
+	name = "Undermaiden's Embrace"
+	desc = "In Her sacred realm, I am at peace. The Undermaiden's presence fills me with calm."
+	icon_state = "buff"
+
 #define FORTIFY_FILTER "fortify_glow"
 /datum/status_effect/buff/fortify //Increases all healing while it lasts.
 	id = "fortify"
@@ -1309,24 +1365,103 @@
 
 /atom/movable/screen/alert/status_effect/buff/undermaidenbargain
 	name = "Undermaiden's Bargain"
-	desc = "A horrible deal was struck in my name..."
+	desc = "If I fall, Necra herself shall drag me back from death to and to her realm. There, I will have a chance to continue my existence once the toll is paid."
 	icon_state = "buff"
 
 /datum/status_effect/buff/undermaidenbargain
 	id = "undermaidenbargain"
 	alert_type = /atom/movable/screen/alert/status_effect/buff/undermaidenbargain
-	duration = 30 MINUTES
+	duration = -1	// Permanent - never expires on its own; only removed when the bargain fires or is rejected
+	effectedstats = list(STATKEY_WIL = 1)
 
 /datum/status_effect/buff/undermaidenbargain/on_apply()
 	. = ..()
 	to_chat(owner, span_danger("You feel as though some horrible deal has been prepared in your name. May you never see it fulfilled..."))
 	playsound(owner, 'sound/misc/bell.ogg', 100, FALSE, -1)
+	// Permanent brand - persists even after the status effect is removed so the bargain can never be taken twice
+	ADD_TRAIT(owner, TRAIT_BARGAIN_PERMANENT, "bargain_permanent")
 	ADD_TRAIT(owner, TRAIT_DEATHBARGAIN, id)
+	RegisterSignal(owner, COMSIG_LIVING_DEATH, PROC_REF(on_owner_death))
 
 /datum/status_effect/buff/undermaidenbargain/on_remove()
 	. = ..()
 	REMOVE_TRAIT(owner, TRAIT_DEATHBARGAIN, id)
+	UnregisterSignal(owner, COMSIG_LIVING_DEATH)
 
+/datum/status_effect/buff/undermaidenbargain/proc/on_owner_death(mob/living/source, gibbed)
+	SIGNAL_HANDLER
+	if(gibbed)
+		return
+	// Necra's Vow conflicts with the bargain
+	if(owner.has_status_effect(/datum/status_effect/buff/necras_vow) || HAS_TRAIT(owner, TRAIT_NECRAS_VOW))
+		owner.remove_status_effect(/datum/status_effect/buff/undermaidenbargain)
+		to_chat(owner, span_warning("Necra rejects your contradiction. You cannot hold both the vow to her and the bargain."))
+		return
+	if(!owner.mind?.key)
+		return // Only player-controlled mobs get the bargain
+	if(!owner.get_bodypart(BODY_ZONE_HEAD))
+		to_chat(owner, span_warning("The Undermaiden reaches for you, but cannot mend what has been wholly lost."))
+		return
+	ADD_TRAIT(owner, TRAIT_BARGAIN_PENANCE_LOCKED, "bargain_penance")
+	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(complete_bargain_teleport), WEAKREF(owner)), 5 SECONDS)
+
+/// Teleports the dead bargain recipient to the underworld before revival.
+/proc/complete_bargain_teleport(datum/weakref/owner_ref)
+	var/mob/living/carbon/human/H = owner_ref.resolve()
+	if(!H || QDELETED(H) || H.stat != DEAD)
+		return
+	if(!H.get_bodypart(BODY_ZONE_HEAD))
+		to_chat(H, span_warning("The Undermaiden reaches for you, but cannot mend what has been wholly lost."))
+		return
+	// Find the underworld entry turf
+	var/turf/spawn_turf = null
+	if(length(GLOB.deaths_door_entries))
+		spawn_turf = pick(GLOB.deaths_door_entries)
+	if(!spawn_turf)
+		spawn_turf = get_deathsdoor_entry_turf()
+	if(!spawn_turf)
+		to_chat(H, span_cultsmall("The Undermaiden reaches for you, but her realm could not be found."))
+		return
+	// Stabilize the corpse first so it does not continue degrading during transport.
+	for(var/datum/wound/W in H.get_wounds())
+		W.cauterize_wound()
+	H.remove_status_effect(/datum/status_effect/debuff/bleeding)
+	H.remove_status_effect(/datum/status_effect/debuff/bleedingworse)
+	H.remove_status_effect(/datum/status_effect/debuff/bleedingworst)
+	H.blood_volume = BLOOD_VOLUME_NORMAL
+	var/turf/origin = get_turf(H)
+	if(origin)
+		new /obj/effect/temp_visual/trap/wither(origin, 3 SECONDS)
+		new /obj/effect/temp_visual/wither_actual(origin)
+	H.forceMove(spawn_turf)
+	playsound(spawn_turf, pick('sound/misc/carriage1.ogg', 'sound/misc/carriage2.ogg', 'sound/misc/carriage3.ogg', 'sound/misc/carriage4.ogg'), 100, FALSE, -1)
+	// Spawn the toll at an underworld_toll_spawn landmark
+	for(var/obj/effect/landmark/underworld_toll_spawn/L in GLOB.landmarks_list)
+		var/turf/T = get_turf(L)
+		if(T)
+			new /obj/item/thetoll(T)
+			break
+	to_chat(H, span_cultsmall("<b>The bargain struck in your name has been called.</b> You have been dragged to the Undermaiden's realm - find the toll and pay the Carriageman to leave."))
+	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(complete_bargain_revival), owner_ref), 5 SECONDS)
+
+/// Fully revives the bargain recipient and returns their ghost to their body.
+/proc/complete_bargain_revival(datum/weakref/owner_ref)
+	var/mob/living/carbon/human/H = owner_ref.resolve()
+	if(!H || QDELETED(H) || H.stat != DEAD)
+		return
+	// Heal first, then attempt a normal revive. This will not restore lost limbs and won't revive headless bodies.
+	H.fully_heal(admin_revive = FALSE)
+	if(!H.revive(full_heal = FALSE, admin_revive = FALSE))
+		to_chat(H, span_warning("The Undermaiden reaches for you, but cannot restore what has been wholly lost."))
+		return
+	// Pull back the ghost if the player ghostized during the death window
+	H.grab_ghost(force = TRUE)
+	H.apply_status_effect(/datum/status_effect/buff/undermaidenbargainheal)
+	H.apply_status_effect(/datum/status_effect/debuff/necra_bargain_penance)
+	H.apply_status_effect(/datum/status_effect/pacify, 10 MINUTES)
+	to_chat(H, span_userdanger("<span class='big'>YOU HAVE CHEATED DEATH. FOR THIS SIN, YOU MUST SUFFER YOUR END OF THE BARGAIN!</span>"))
+	H.visible_message(span_danger("[H] lurches upright, drawn back from death by an unseen hand!"))
+	playsound(get_turf(H), 'sound/misc/deadbell.ogg', 80, FALSE, -1)
 
 /datum/status_effect/buff/undermaidenbargainheal/on_apply()
 	. = ..()
@@ -1334,21 +1469,25 @@
 	to_chat(owner, span_warning("You feel the deal struck in your name is being fulfilled..."))
 	playsound(owner, 'sound/misc/deadbell.ogg', 100, FALSE, -1)
 	ADD_TRAIT(owner, TRAIT_NODEATH, id)
-	var/dirgeline = rand(1,6)
-	spawn(15)
-		switch(dirgeline)
-			if(1)
-				to_chat(owner, span_cultsmall("She watches the city skyline as her crimson pours into the drain."))
-			if(2)
-				to_chat(owner, span_cultsmall("He only wanted more for his family. He feels comfort on the pavement, the Watchman's blade having met its mark."))
-			if(3)
-				to_chat(owner, span_cultsmall("A sailor's leg is caught in naval rope. Their last thoughts are of home."))
-			if(4)
-				to_chat(owner, span_cultsmall("She sobbed over the Venardine's corpse. The Brigand's mace stemmed her tears."))
-			if(5)
-				to_chat(owner, span_cultsmall("A farm son chokes up his last. At his bedside, a sister and mother weep."))
-			if(6)
-				to_chat(owner, span_cultsmall("A woman begs at a Headstone. It is your fault."))
+	addtimer(CALLBACK(src, PROC_REF(send_deathvision)), 1.5 SECONDS)
+
+/// Shows a random Undermaiden death-vision message to the bargain recipient shortly after revival.
+/datum/status_effect/buff/undermaidenbargainheal/proc/send_deathvision()
+	if(QDELETED(src) || QDELETED(owner))
+		return
+	switch(rand(1, 6))
+		if(1)
+			to_chat(owner, span_cultsmall("She watches the city skyline as her crimson pours into the drain."))
+		if(2)
+			to_chat(owner, span_cultsmall("He only wanted more for his family. He feels comfort on the pavement, the Watchman's blade having met its mark."))
+		if(3)
+			to_chat(owner, span_cultsmall("A sailor's leg is caught in naval rope. Their last thoughts are of home."))
+		if(4)
+			to_chat(owner, span_cultsmall("She sobbed over the Venardine's corpse. The Brigand's mace stemmed her tears."))
+		if(5)
+			to_chat(owner, span_cultsmall("A farm son chokes up his last. At his bedside, a sister and mother weep."))
+		if(6)
+			to_chat(owner, span_cultsmall("A woman begs at a Headstone. It is your fault."))
 
 /datum/status_effect/buff/undermaidenbargainheal/on_remove()
 	. = ..()

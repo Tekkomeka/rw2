@@ -64,7 +64,9 @@
 #define TRAIT_WOODSMAN "Talented Woodsman"
 #define TRAIT_LAMIAN_TAIL "Lamian Tail"
 #define TRAIT_DUNGEONMASTER "Ruthless Jailor"
-#define TRAIT_DEATHBARGAIN "Death Bargain" // Used by UNDERMAIDEN'S BARGAIN
+#define TRAIT_DEATHBARGAIN "Death Bargain" // Used by UNDERMAIDEN'S BARGAIN (active)
+#define TRAIT_BARGAIN_PERMANENT "Bargain Sealed" // Permanently set when bargain is applied; prevents a second bargain ever
+#define TRAIT_BARGAIN_PENANCE_LOCKED "Bargain Penance Locked" // Set on revival — blocks the Way Out portal until toll is paid or a Necran guides them out
 #define TRAIT_RITUALIST "Ritualist"  // Allows use of ritual chalk
 #define TRAIT_INQUISITION "Otavan Adherent"
 #define TRAIT_GOODTRAINER "Good Trainer"
@@ -125,6 +127,9 @@
 #define TRAIT_ZIZOSIGHT "Blessing of Zizo" // I can see just a bit more clearly in darkness.
 #define TRAIT_NOCSIGHT "Blessing of Noc" // I can see just a bit more clearly in darkness.
 #define TRAIT_DEATHSIGHT "Veiled Whispers" // Is notified when a player character dies, but not told exactly where or how.
+#define TRAIT_NECRA_DEATHSIGHT "Necra Death Whispers" // Necra clerics (with TRAIT_SOUL_EXAMINE) receive death notices with exact area location.
+#define TRAIT_NECRA_GHOST_VISION "Necra Ghost Vision" // Necra clerics actively see ghosts; persists through sight updates.
+#define TRAIT_NECRA_GHOST_VOICES "Necra Ghost Voices" // Necra clerics hear nearby player ghosts speaking, with "Spirit of" prefix.
 //Hearthstone/Azure end.
 
 // ROGUEspecialTRAITS (description when rmb skills button)
@@ -381,7 +386,7 @@ GLOBAL_LIST_INIT(roguetraits, list(
 	TRAIT_ROT_EATER = span_necrosis("I can eat rotten food."),
 	TRAIT_ORGAN_EATER = span_bloody("I can eat organs and raw flesh."),
 	TRAIT_KNEESTINGER_IMMUNITY = "I am immune to the shock of kneestingers and vines.",
-	TRAIT_SOUL_EXAMINE = span_deadsay("I know when someone's soul has departed."),
+	TRAIT_SOUL_EXAMINE = span_deadsay("The Undermaiden's blessing opens my eyes: I can see departed spirits, hear their whispered words, and examine bodies to know if their soul still lingers. Carrying and stripping bodies is easier for me."),
 	TRAIT_CRACKHEAD = span_love("I can use drugs as much as I want!"),
 	TRAIT_COMMIE = span_bloody("I can recognize other free men, and they can recognize me too. I can also speak in thieves' cant and pick locks a bit better than most."),
 	TRAIT_KNOWNCRIMINAL = span_bloody("I am a branded criminal. Nothing can change this."),

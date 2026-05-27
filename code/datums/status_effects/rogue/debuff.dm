@@ -70,6 +70,18 @@
 	duration = 100
 	needs_processing = FALSE
 
+/datum/status_effect/debuff/churned_undead
+	id = "churned_undead"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/churned_undead
+	effectedstats = list(STATKEY_STR = -2, STATKEY_SPD = -2, STATKEY_WIL = -2)
+	duration = 15 SECONDS
+	needs_processing = FALSE
+
+/atom/movable/screen/alert/status_effect/debuff/churned_undead
+	name = "Churned"
+	desc = "The Undermaiden's grip has left your body weak and smoldering."
+	icon_state = "debuff"
+
 /atom/movable/screen/alert/status_effect/debuff/thirstyt3
 	name = "Thirsty"
 	desc = "I urgently need water!"
@@ -544,19 +556,32 @@
 
 /datum/status_effect/debuff/necrandeathdoorwilloss/on_apply()
 	. = ..()
-	owner.add_movespeed_modifier(MOVESPEED_ID_BULKY_DRAGGING, multiplicative_slowdown = PULL_PRONE_SLOWDOWN)
+	owner.apply_status_effect(/datum/status_effect/buff/necran_realm_stride)
+	RegisterSignal(owner, COMSIG_LIVING_UPDATE_TURF_MOVESPEED, PROC_REF(on_necran_realm_turf_movespeed))
 	ADD_TRAIT(owner, TRAIT_BLOODLOSS_IMMUNE, STATUS_EFFECT_TRAIT)
 	ADD_TRAIT(owner, TRAIT_NOBREATH, STATUS_EFFECT_TRAIT)
 
 /datum/status_effect/debuff/necrandeathdoorwilloss/on_remove()
 	. = ..()
-	owner.remove_movespeed_modifier(MOVESPEED_ID_BULKY_DRAGGING)
+	owner.remove_status_effect(/datum/status_effect/buff/necran_realm_stride)
+	UnregisterSignal(owner, COMSIG_LIVING_UPDATE_TURF_MOVESPEED)
+	owner.update_turf_movespeed(get_turf(owner))	// restore terrain slowdown now that staff-bypass is gone
 	REMOVE_TRAIT(owner, TRAIT_BLOODLOSS_IMMUNE, STATUS_EFFECT_TRAIT)
 	REMOVE_TRAIT(owner, TRAIT_NOBREATH, STATUS_EFFECT_TRAIT)
 
+/// If the Necran is holding any walking-stick type item, negate terrain slowdown in the realm.
+/datum/status_effect/debuff/necrandeathdoorwilloss/proc/on_necran_realm_turf_movespeed()
+	SIGNAL_HANDLER
+	var/obj/item/active = owner.get_active_held_item()
+	if(istype(active, /obj/item/rogueweapon/shovel/mort_staff) && active.wielded)
+		return TURF_MOVESPEED_BLOCKED
+	var/obj/item/inactive = owner.get_inactive_held_item()
+	if(istype(inactive, /obj/item/rogueweapon/shovel/mort_staff) && inactive.wielded)
+		return TURF_MOVESPEED_BLOCKED
+
 /datum/status_effect/debuff/necrandeathdoorwilloss/process()
 	.=..()
-	owner.energy_add(-1)	//being in death's edge drains energy from people
+	owner.energy_add(-0.2)	//being in death's edge drains much less energy from Necra's chosen
 	var/area/rogue/our_area = get_area(owner)
 	if(isnull(our_area) || !(our_area.necra_area))
 		owner.remove_status_effect(src)
@@ -595,6 +620,83 @@
 	desc = "I am on the edge of Death's realm. It is hard to feel motivated with such deathly tranquility."
 	icon_state = "debuff"
 	color ="#af9f9f"
+
+/// Applied when a non-Necran enters Death's Precipice. Persists while in the realm; lingers for 5 minutes after leaving.
+/datum/status_effect/debuff/necra_realm_dread
+	id = "necra_realm_dread"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/necra_realm_dread
+	duration = -1
+	status_type = STATUS_EFFECT_REPLACE
+	tick_interval = 5 SECONDS
+	/// World time when the mob last left the necra realm. -1 means currently in the realm.
+	var/exit_world_time = -1
+
+/datum/status_effect/debuff/necra_realm_dread/on_apply()
+	. = ..()
+	owner.add_stress(/datum/stressevent/underworld_dread)
+	if(ishuman(owner))
+		to_chat(owner, span_warning("The Undermaiden's cold gaze weighs upon you. You SHOULDN'T BE HERE. Your mind and soul wane..."))
+
+/datum/status_effect/debuff/necra_realm_dread/process()
+	. = ..()
+	var/area/rogue/our_area = get_area(owner)
+	if(!isnull(our_area) && our_area.necra_area)
+		exit_world_time = -1
+		owner.add_stress(/datum/stressevent/underworld_dread)
+	else
+		if(exit_world_time == -1)
+			exit_world_time = world.time
+		else if(world.time >= exit_world_time + 5 MINUTES)
+			owner.remove_status_effect(src)
+			return PROCESS_KILL
+
+/datum/status_effect/debuff/necra_realm_dread/on_remove()
+	. = ..()
+	owner.remove_stress(/datum/stressevent/underworld_dread)
+
+/atom/movable/screen/alert/status_effect/debuff/necra_realm_dread
+	name = "Realm Dread"
+	desc = "The wrongness of that place clings to me. Even now I can feel its cold weight on my soul."
+	icon_state = "debuff"
+	color = "#4a3a5c"
+
+/// Punishment applied on bargain revival. Claws begin 20 seconds later, then deal 5 brute every 5 seconds up to 50 total.
+/datum/status_effect/debuff/necra_bargain_penance
+	id = "necra_bargain_penance"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/necra_bargain_penance
+	duration = 70 SECONDS
+	tick_interval = 5 SECONDS
+	status_type = STATUS_EFFECT_REPLACE
+	var/total_brute_dealt = 0
+	var/claw_start_time = 0
+
+/datum/status_effect/debuff/necra_bargain_penance/on_apply()
+	. = ..()
+	claw_start_time = world.time + 20 SECONDS
+	to_chat(owner, span_userdanger("<span class='big'>YOU HAVE CHEATED DEATH. FOR THIS SIN, YOU MUST SUFFER YOUR END OF THE BARGAIN!</span>"))
+	to_chat(owner, span_warning("Find the toll and bring it to the Carriageman - only by paying it or finding one of my annointed may you leave this realm."))
+
+/datum/status_effect/debuff/necra_bargain_penance/tick()
+	if(world.time < claw_start_time)
+		return
+	if(total_brute_dealt >= 50)
+		owner.remove_status_effect(src)
+		return
+	var/dmg = min(5, 50 - total_brute_dealt)
+	owner.adjustBruteLoss(dmg)
+	total_brute_dealt += dmg
+	to_chat(owner, span_userdanger("Ethereal hands claw at your flesh, attempting to keep you here!"))
+
+/datum/status_effect/debuff/necra_bargain_penance/on_remove()
+	. = ..()
+	// Ensure the portal lock is always cleared when penance ends, even if toll was not paid
+	REMOVE_TRAIT(owner, TRAIT_BARGAIN_PENANCE_LOCKED, "bargain_penance")
+
+/atom/movable/screen/alert/status_effect/debuff/necra_bargain_penance
+	name = "Undermaiden's Penance"
+	desc = "Burning in the Undermaiden's holy flames. Find the toll and pay it to escape."
+	icon_state = "debuff"
+	color = "#c06020"
 
 /atom/movable/screen/alert/status_effect/emberwine
 	name = "Aphrodesiac"
@@ -969,6 +1071,38 @@
 	name = "Being carried..."
 	desc = "ARGHHHH GET ME DOWN!!"
 	icon_state = "muscles"
+
+/// The Undermaiden's realm afflicts the non-faithful with terrible dread
+/datum/status_effect/debuff/underworld_malaise
+	id = "underworld_malaise"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/underworld_malaise
+	duration = 1 MINUTES  // Applied on entry to underworld, persists 1 minute after leaving
+	status_type = STATUS_EFFECT_REFRESH
+	needs_processing = FALSE
+
+/atom/movable/screen/alert/status_effect/debuff/underworld_malaise
+	name = "Underworld Malaise"
+	desc = "The Undermaiden's cold gaze weighs upon me. I SHOULDN'T BE HERE! My mind and soul wanes, when will it end?"
+	icon_state = "debuff"
+
+/datum/status_effect/debuff/underworld_malaise/on_apply()
+	. = ..()
+	if(ishuman(owner))
+		var/mob/living/carbon/human/H = owner
+		// Apply stress/mood penalty through adding bad mood status effects
+		H.add_stress(/datum/stressevent/underworld_dread)
+		to_chat(H, span_warning("A crushing despair settles over you as you enter this cold, forsaken realm..."))
+
+/datum/status_effect/debuff/toll_burden
+	id = "toll_burden"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/toll_burden
+	status_type = STATUS_EFFECT_REFRESH
+	needs_processing = FALSE
+
+/atom/movable/screen/alert/status_effect/debuff/toll_burden
+	name = "Weighted by Toll"
+	desc = "Carrying Necra's toll weighs heavily on me."
+	icon_state = "debuff"
 
 //////////////////////////////////////
 ///FLIGHT SOUND LOOP STATUS EFFECT///
