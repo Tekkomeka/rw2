@@ -11,7 +11,7 @@ GLOBAL_VAR_INIT(observer_default_invisibility, INVISIBILITY_OBSERVER)
 	layer = GHOST_LAYER
 	stat = DEAD
 	density = FALSE
-	see_invisible = SEE_INVISIBLE_OBSERVER
+	see_invisible = SEE_INVISIBLE_LIVING
 	see_in_dark = 100
 	lighting_alpha = LIGHTING_PLANE_ALPHA_MOSTLY_INVISIBLE
 	invisibility = INVISIBILITY_OBSERVER
@@ -618,7 +618,7 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 			if(current_mob.client)
 				// check if the player is has ghost protection
 				var/datum/preferences/current_prefs = current_mob.client.prefs
-				if(!current_prefs.ghost_protection)
+				if(!current_prefs.ghost_orbit_protection)
 					allowed_mobs[current_name] = current_mob
 	else
 		allowed_mobs += all_mobs
@@ -779,6 +779,10 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 		ghost_others = client.prefs.ghost_others //A quick update just in case this setting was changed right before calling the proc
 
 	if (!ghostvision)
+		see_invisible = SEE_INVISIBLE_LIVING
+	else if(client?.holder)
+		see_invisible = SEE_INVISIBLE_OBSERVER
+	else if(GLOB.player_visibility_to_ghosts_active)
 		see_invisible = SEE_INVISIBLE_LIVING
 	else
 		see_invisible = SEE_INVISIBLE_OBSERVER

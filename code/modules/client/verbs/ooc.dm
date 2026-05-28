@@ -615,17 +615,53 @@ GLOBAL_VAR_INIT(normal_ooc_colour, "#002eb8")
 
 	usr << browse(policytext.Join(""),"window=policy")
 
-/client/verb/toggle_ghost_protection()
-	set name = "Toggle Ghost Protection"
+/client/verb/toggle_ghost_chat_protection()
+	set name = "Toggle Ghost Chat Protection"
 	set category = "OOC"
-	set desc = "Permit or forbid ghosts from orbiting or seeing you."
+	set desc = "Permit or forbid ghosts from seeing your messages or actions."
 	if(!mob)
 		return
 	// Flip preference
-	prefs.ghost_protection = !prefs.ghost_protection
+	prefs.ghost_chat_protection = !prefs.ghost_chat_protection
 	prefs.save_preferences()
-	to_chat(src, span_notice("Ghost protection is now [prefs.ghost_protection ? "ENABLED (Ghosts can no longer see or orbit you)" : "DISABLED (Ghosts can now see and orbit you)"]."))
+	to_chat(src, span_notice("Ghost chat protection is now [prefs.ghost_chat_protection ? "ENABLED (Ghosts can no longer see your messages or actions)" : "DISABLED (Ghosts can now see your messages and actions)"]."))
 
-// Currently ghost sprite not displaying
-// Can't return to afterlife or use for teleporting 
-// Need to add hide emotes, etc
+/client/verb/toggle_ghost_orbit_protection()
+	set name = "Toggle Ghost Orbit Protection"
+	set category = "OOC"
+	set desc = "Permit or forbid ghosts from orbiting you."
+	if(!mob)
+		return
+	// Flip preference
+	prefs.ghost_orbit_protection = !prefs.ghost_orbit_protection
+	prefs.save_preferences()
+	to_chat(src, span_notice("Ghost orbit protection is now [prefs.ghost_orbit_protection ? "ENABLED (Ghosts can no longer orbit you)" : "DISABLED (Ghosts can now orbit you)"]."))
+
+/client/verb/toggle_player_visibility_to_ghosts()
+	set name = "Toggle Hide From Ghosts"
+	set category = "OOC"
+	set desc = "Permit or forbid non-admin ghosts from seeing you."
+	if(!mob)
+		return
+	prefs.player_visibility_to_ghosts = !prefs.player_visibility_to_ghosts
+	prefs.save_preferences()
+	if(prefs.player_visibility_to_ghosts)
+		mob.invisibility = INVISIBILITY_TO_GHOSTS
+		to_chat(src, span_notice("Hide from ghosts is now ENABLED (Ghosts can no longer see you)"))
+	else
+		mob.invisibility = initial(mob.invisibility)
+		to_chat(src, span_notice("Hide from ghosts is now DISABLED (Ghosts can now see you)"))
+
+	var/active = FALSE
+	for(var/mob/living/L in GLOB.alive_mob_list)
+		if(L.client?.prefs.player_visibility_to_ghosts)
+			active = TRUE
+			break
+	GLOB.player_visibility_to_ghosts_active = active
+
+	// Update all living mobs' sight so they can see hidden players
+	for(var/mob/living/L in GLOB.alive_mob_list)
+		L.update_sight()
+	// Update all observers' sight based on admin status
+	for(var/mob/dead/observer/O in GLOB.dead_mob_list)
+		O.update_sight()
