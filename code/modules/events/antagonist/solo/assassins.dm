@@ -10,8 +10,8 @@
 	shared_occurence_type = SHARED_MINOR_THREAT
 
 	restricted_roles = list(
-		"Grand Duke",
-		"Grand Duchess",
+		"Duke",
+		"Duchess",
 		"Consort",
 		"Dungeoneer",
 		"Sergeant",
