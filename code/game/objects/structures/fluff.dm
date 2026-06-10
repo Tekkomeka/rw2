@@ -572,6 +572,12 @@
 	var/togg = FALSE
 	smeltresult = /obj/item/ingot/bronze
 
+/obj/structure/bars/pipe/left
+	name = "bronze pipe"
+	icon_state = "pipe2"
+	dir = WEST
+	pixel_x = 19
+
 //===========================
 
 /obj/structure/fluff/clock
@@ -861,7 +867,8 @@
 
 /obj/structure/fluff/alch
 	name = "alchemical lab"
-	desc = ""
+	desc = "A stout workstation arrayed with alchemical parahenalia and equipment. Some say the truest heights of the \
+	Art were reached in times immemorial, and shall never be again."
 	icon = 'icons/roguetown/misc/structure.dmi'
 	icon_state = "alch"
 	density = TRUE
