@@ -16,6 +16,43 @@
 		return
 	user.movement_locked = TRUE
 
+/datum/keybinding/mob/face_north
+	hotkey_keys = list("CtrlW", "CtrlNorth")
+	classic_keys = list("CtrlNorth")
+	name = "face_north"
+	full_name = "Face North"
+	description = ""
+
+/datum/keybinding/mob/face_north/down(client/user)
+	var/mob/M = user.mob
+	M.northface()
+	return TRUE
+
+
+/datum/keybinding/mob/face_east
+	hotkey_keys = list("CtrlD", "CtrlE", "CtrlEast")
+	classic_keys = list("CtrlEast")
+	name = "face_east"
+	full_name = "Face East"
+	description = ""
+
+/datum/keybinding/mob/face_east/down(client/user)
+	var/mob/M = user.mob
+	M.eastface()
+	return TRUE
+
+
+/datum/keybinding/mob/face_south
+	hotkey_keys = list("CtrlS", "CtrlSouth")
+	classic_keys = list("CtrlSouth")
+	name = "face_south"
+	full_name = "Face South"
+	description = ""
+
+/datum/keybinding/mob/face_south/down(client/user)
+	var/mob/M = user.mob
+	M.southface()
+	return TRUE
 /datum/keybinding/mob/prevent_movement/up(client/user, turf/target)
 	. = ..()
 	if(.)

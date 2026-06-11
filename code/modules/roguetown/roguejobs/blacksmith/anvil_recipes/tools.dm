@@ -290,7 +290,14 @@
 	created_item = /obj/item/storage/hip/headhook
 	i_type = "Tools"
 
-/datum/anvil_recipe/tools/iron/scissors
+/datum/anvil_recipe/tools/iron/fishingrod
+	name = "Fishing Rod, Iron (+1 Iron)"
+	req_bar = /obj/item/ingot/iron
+	additional_items = list(/obj/item/ingot/iron)
+	created_item = /obj/item/fishingrod/decrepit/iron
+	i_type = "Tools"
+
+/datum/anvil_recipe/tools/scissors
 	name = "Scissors"
 	created_item = /obj/item/rogueweapon/huntingknife/scissors
 	i_type = "Tools"

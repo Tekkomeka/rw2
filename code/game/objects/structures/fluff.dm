@@ -364,12 +364,6 @@
 	icon_state = "barsbent"
 	layer = BELOW_OBJ_LAYER
 
-/obj/structure/bars/rusty
-	name = "rusty bars"
-	desc = "these look fragile"
-	color ="#ffcd9f"
-	max_integrity = 200
-
 /obj/structure/bars/shop/bronze
 	color = "#ff9c1a"
 
@@ -551,12 +545,6 @@
 		return
 	else if(istype(item, /obj/item/rogueweapon/chisel/assembly))
 		to_chat(user, span_warning("You most use both hands to rename the grille."))
-
-/obj/structure/bars/grille/rusty
-	name = "rusty grille"
-	desc = "A few good hits ought to smash it open."
-	max_integrity = 70
-	color = "#d9c8c1"
 
 /obj/structure/bars/pipe
 	name = "bronze pipe"
@@ -876,25 +864,19 @@
 	attacked_sound = list("sound/combat/hits/onmetal/metalimpact (1).ogg", "sound/combat/hits/onmetal/metalimpact (2).ogg")
 
 /obj/structure/fluff/alch/folding
-	name = "folding alchemical lab"
-	desc = "A compact laboratory. Laid out and ready to work."
-	icon = 'icons/roguetown/misc/gadgets.dmi'
-	icon_state = "foldingAlchstationDeployed"
-	max_integrity = 350
-	debris = list(/obj/item/grown/log/tree/small = 2)
-	climbable = TRUE
-	climb_offset = 10
 
 /obj/structure/fluff/alch/folding/examine()
 	. = ..()
-	. += span_blue("Right-Click to fold the lab.")
+	. += span_blue("Right-Click to pack up the alchemical station.")
 
 /obj/structure/fluff/alch/folding/attack_right(mob/user)
 	if(do_after(user, 5 SECONDS, target = src))
-		user.visible_message(span_notice("[user] folds [src]."), span_notice("You fold [src]."))
+		user.visible_message(span_notice("[user] packs up [src]."), span_notice("You pack up [src]."))
 		new /obj/item/folding_table_stored/alchstation(drop_location())
 		qdel(src)
 		return ..()
+	return
+
 
 /obj/structure/fluff/statue
 	name = "statue"
@@ -1309,62 +1291,6 @@
 	icon_state = "invertedcross"
 	divine = FALSE
 
-/obj/structure/fluff/psycross/zizocross/stone
-	name = "stone inverted cross"
-	desc = "An unholy symbol, the knowledge that something so sturdy was able to be put up in reverence of the dark star, completely unattended... is a difficult anchovy to swallow for many."
-	icon_state = "cross_zizo"
-	divine = FALSE
-	max_integrity = 200
-
-/obj/structure/fluff/psycross/zizocross/golden
-	name = "golden inverted cross"
-	desc = "An unholy symbol meticilously plated with leaf gold. It stands in defiance to order. The dead will rise."
-	icon_state = "cross_zizo_u"
-	divine = FALSE
-	max_integrity = 350
-	
-/obj/structure/fluff/psycross/graggar
-	name = "vicious cross"
-	desc = "An unholy symbol wrought from stone. It promises glory to the conqueror and chains to the conquered."
-	icon_state = "cross_graggar"
-	divine = FALSE
-	max_integrity = 200
-
-/obj/structure/fluff/psycross/graggar/decorated
-	name = "revered vicious cross"
-	desc = "An unholy symbol wrought from stone. Meat impaled on spikes and flesh dangling like ribbons off hooks, an offering, proof of conquest, but does he listen?"
-	icon_state = "cross_graggar_u"
-	divine = FALSE
-	max_integrity = 350
-
-/obj/structure/fluff/psycross/matthios
-	name = "grinning cross"
-	desc = "An unholy stone cross bearing the likeness of drawn daggers and a grinning visage."
-	icon_state = "cross_matthios"
-	divine = FALSE
-	max_integrity = 200
-
-/obj/structure/fluff/psycross/matthios/decorated
-	name = "ornate cross"
-	desc = "Golden scales dangle from rags and balance the scales. A monument to wealth."
-	icon_state = "cross_matthios_u"
-	divine = FALSE
-	max_integrity = 350
-
-/obj/structure/fluff/psycross/baotha
-	name = "spider cross"
-	desc = "A gnarled stone cross from which carved spider legs unfurl. You feel like you're being beckoned faintly, like a whisper in your ear."
-	icon_state = "cross_baotha"
-	divine = FALSE
-	max_integrity = 200
-
-/obj/structure/fluff/psycross/baotha/decorated
-	name = "webbed spider cross"
-	desc = "The spider spreads its legs, the web unfurls. Just looking at it makes bad memories surface."
-	icon_state = "cross_baotha_u"
-	divine = FALSE
-	max_integrity = 350
-
 /obj/structure/fluff/psycross/attackby(obj/item/W, mob/living/carbon/human/user, params)
 	if(user.mind)
 		if((user.mind.assigned_role == "Bishop") || (user.mind.assigned_role == "Acolyte"))
@@ -1591,6 +1517,23 @@
 	stake = null
 	qdel(src)
 
+/obj/structure/ship_wheel
+	name = "ship's wheel"
+	desc = "A large wooden wheel, traditionally used to steer a ship's rudder."
+	icon = 'icons/obj/wheel.dmi'
+	icon_state = "wheel"
+
+/obj/structure/ship_wheel/north
+	dir = 1
+
+/obj/structure/ship_wheel/south
+	dir = 2
+
+/obj/structure/ship_wheel/east
+	dir = 4
+
+/obj/structure/ship_wheel/west
+	dir = 8
 /obj/structure/fluff/statue/noc
 	name = "noc statue"
 	desc = "Wisdom and calm."
