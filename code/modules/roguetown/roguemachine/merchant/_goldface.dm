@@ -70,6 +70,8 @@
 	)
 	var/is_public = FALSE // Whether it is a public access vendor.
 	var/extra_fee = 0 // Extra Guild Fees on purchases. Meant to make publicface very unprofitable.
+	/// Optional list of supply pack types hidden/blocked from this machine.
+	var/list/excluded_supply_packs = null
 
 /obj/structure/roguemachine/goldface/public
 	name = "SILVERFACE"
@@ -153,6 +155,90 @@
 	. = ..()
 	. += span_info("This can be locked by a physician's key")
 
+/obj/structure/roguemachine/goldface/public/kingsfield
+	name = "Kingsfield Visitor's SILVERFACE"
+	lockid = "admin"
+	profit_id = list("Kingsfield Visitor", "Ferentian Envoy")
+	excluded_supply_packs = list(
+		/datum/supply_pack/rogue/tools/serfst,
+		/datum/supply_pack/rogue/tools/scomst,
+	)
+	extra_fee = 0
+	profit_margin = 0
+	is_public = TRUE
+	motto = "SILVERFACE - Complimentary Trade Delegation"
+	categories = list(
+		"Alcohols",
+		"Food",
+		"Games",
+		"Substances",
+		"Instruments",
+		"Luxury",
+		"Cosmetics",
+		"Weapons (Exotic)",
+	)
+	categories_gamer = list()
+
+/obj/structure/roguemachine/goldface/public/kingsfield/examine()
+	. = ..()
+	. += span_info("A complimentary trading interface provided to Kingsfield visitors. Can be locked by a Diplomatic Key.")
+
+/obj/structure/roguemachine/goldface/public/kingsfield/smith
+	name = "Kingsfield Smithy's SILVERFACE"
+	lockid = "admin"
+	profit_id = list("Kingsfield Visitor", "Ferentian Envoy")
+	excluded_supply_packs = list()
+	categories = list(
+		"Armor (Iron)",
+		"Armor (Steel)",
+		"Armor (Exotic)",
+		"Weapons (Ranged)",
+		"Weapons (Iron and Shields)",
+		"Weapons (Steel)",
+	)
+	categories_gamer = list()
+
+/obj/structure/roguemachine/goldface/public/kingsfield/smith/examine()
+	. = ..()
+	. += span_info("A complimentary smithing interface for Kingsfield visitors. Can be locked by a Diplomatic Key.")
+
+/obj/structure/roguemachine/goldface/public/kingsfield/tailor
+	name = "Kingsfield Tailor's SILVERFACE"
+	lockid = "admin"
+	profit_id = list("Kingsfield Visitor", "Ferentian Envoy")
+	excluded_supply_packs = list()
+	categories = list(
+		"Apparel",
+		"Wardrobe",
+		"Armor (Light)",
+		"Imported Armor (Light)",
+	)
+	categories_gamer = list()
+
+/obj/structure/roguemachine/goldface/public/kingsfield/tailor/examine()
+	. = ..()
+	. += span_info("A complimentary tailoring interface for Kingsfield visitors. Can be locked by a Diplomatic Key.")
+
+/obj/structure/roguemachine/goldface/public/kingsfield/apothecary
+	name = "Kingsfield Apothecary's SILVERFACE"
+	lockid = "admin"
+	profit_id = list("Kingsfield Visitor", "Ferentian Envoy")
+	excluded_supply_packs = list()
+	categories = list(
+		"Potions",
+	)
+	categories_gamer = list()
+
+/obj/structure/roguemachine/goldface/public/kingsfield/apothecary/examine()
+	. = ..()
+	. += span_info("A complimentary alchemical interface for Kingsfield visitors. Can be locked by a Diplomatic Key.")
+
+/obj/structure/roguemachine/goldface/proc/uses_complimentary_pricing()
+	return FALSE
+
+/obj/structure/roguemachine/goldface/public/kingsfield/uses_complimentary_pricing()
+	return TRUE
+
 /obj/structure/roguemachine/goldface/Initialize(mapload)
 	. = ..()
 	update_icon()
@@ -215,10 +301,13 @@
 			message_admins("silly MOTHERFUCKER [usr.key] IS TRYING TO BUY A [path] WITH THE GOLDFACE")
 			return
 		var/datum/supply_pack/PA = SSmerchant.supply_packs[path]
-		var/profit = ROUND_UP(PA.cost * profit_margin)
-		var/cost = PA.cost + PA.cost * extra_fee
-		var/tax_amt = round(SStreasury.tax_value * PA.cost)
-		if(!(upgrade_flags & UPGRADE_NOTAX) && !bypass_tax)
+		if(excluded_supply_packs && (PA.type in excluded_supply_packs))
+			return
+		var/free_pricing = uses_complimentary_pricing()
+		var/profit = free_pricing ? 0 : ROUND_UP(PA.cost * profit_margin)
+		var/cost = free_pricing ? 0 : PA.cost + PA.cost * extra_fee
+		var/tax_amt = free_pricing ? 0 : round(SStreasury.tax_value * PA.cost)
+		if(!free_pricing && !(upgrade_flags & UPGRADE_NOTAX) && !bypass_tax)
 			cost = cost + tax_amt
 		cost = round(cost)
 		if(budget < cost)
@@ -228,11 +317,11 @@
 		wgain += profit
 		record_round_statistic(value_record_key, cost)
 		record_round_statistic(STATS_TRADE_VALUE_IMPORTED, cost)
-		if(!(upgrade_flags & UPGRADE_NOTAX) && !bypass_tax)
+		if(!free_pricing && !(upgrade_flags & UPGRADE_NOTAX) && !bypass_tax)
 			SStreasury.give_money_treasury(tax_amt, "goldface import tax")
 			record_featured_stat(FEATURED_STATS_TAX_PAYERS, human_mob, tax_amt)
 			record_round_statistic(STATS_TAXES_COLLECTED, tax_amt)
-		else
+		else if(!free_pricing)
 			record_round_statistic(STATS_TAXES_EVADED, tax_amt)
 		var/shoplength = PA.contains.len
 		for(var/l=1,l<=shoplength,l++)
@@ -322,17 +411,29 @@
 		contents += "<center>[current_cat]<BR></center>"
 		contents += "<center><a href='?src=[REF(src)];changecat=1'>\[RETURN\]</a><BR><BR></center>"
 		var/list/pax = list()
-		for(var/pack in SSmerchant.supply_packs)
-			var/datum/supply_pack/PA = SSmerchant.supply_packs[pack]
-			if(PA.not_in_public && is_public)
-				continue
-			if(PA.group == current_cat)
-				pax += PA
+		if(excluded_supply_packs)
+			for(var/pack in SSmerchant.supply_packs)
+				var/datum/supply_pack/PA = SSmerchant.supply_packs[pack]
+				if(PA.not_in_public && is_public)
+					continue
+				if(PA.type in excluded_supply_packs)
+					continue
+				if(PA.group == current_cat)
+					pax += PA
+		else
+			for(var/pack in SSmerchant.supply_packs)
+				var/datum/supply_pack/PA = SSmerchant.supply_packs[pack]
+				if(PA.not_in_public && is_public)
+					continue
+				if(PA.group == current_cat)
+					pax += PA
 		for(var/datum/supply_pack/PA in sortNames(pax))
-			var/costy = PA.cost + PA.cost * extra_fee
-			if(!(upgrade_flags & UPGRADE_NOTAX))
-				costy = costy + round(SStreasury.tax_value * PA.cost)
-			costy = round(costy)
+			var/costy = 0
+			if(!uses_complimentary_pricing())
+				costy = PA.cost + PA.cost * extra_fee
+				if(!(upgrade_flags & UPGRADE_NOTAX) && !bypass_tax)
+					costy = costy + round(SStreasury.tax_value * PA.cost)
+				costy = round(costy)
 			var/quantified_name = PA.no_name_quantity ? PA.name : "[PA.name] [PA.contains.len > 1?"x[PA.contains.len]":""]"
 			if(is_public && locked)
 				contents += "[quantified_name]<BR>"

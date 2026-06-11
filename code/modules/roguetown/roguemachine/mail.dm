@@ -27,12 +27,15 @@
 	var/list/inq_category = list("✤ RELIQUARY ✤")
 	var/ournum
 	var/mailtag
+	var/mailtags
 	var/obfuscated = FALSE
 
 /obj/structure/roguemachine/mail/Initialize(mapload)
 	. = ..()
 	SSroguemachine.hermailers += src
 	ournum = SSroguemachine.hermailers.len
+	if(!mailtags && LOWER_TEXT(trim(mailtag)) == LOWER_TEXT("Kingsfield - Ferentian Diplomatic Mission"))
+		mailtags = "Aavar, Etrusca, Grenzelhoft, Gronn, Hammerhold, Kazengun, Old Naledi, Otava, Underdark, North Zybantium, West Zybantium, East Zybantium, Grenzelhoftian Holy See, Otavan Inquisitorial Council"
 	name = "[name] #[ournum]"
 	update_icon()
 
@@ -91,7 +94,7 @@
 	if(inqcoins)
 		to_chat(user, span_warning("The machine doesn't respond."))
 		return
-	var/send2place = input(user, "Where to? (Person or #number)", "ROGUETOWN", null)
+	var/send2place = input(user, "Where to? (Person, address or #number)", "ROGUETOWN", null)
 	if(!send2place)
 		return
 	var/sentfrom = input(user, "Who is this letter from?", "ROGUETOWN", null)
@@ -114,16 +117,15 @@
 	if(findtext(send2place, "#"))
 		var/box2find = text2num(copytext(send2place, findtext(send2place, "#")+1))
 		var/found = FALSE
-		for(var/obj/structure/roguemachine/mail/X in SSroguemachine.hermailers)
-			if(X.ournum == box2find)
-				found = TRUE
-				P.mailer = sentfrom
-				P.mailedto = send2place
-				P.update_icon()
-				P.forceMove(X.loc)
-				X.say("New mail!")
-				playsound(X, 'sound/misc/hiss.ogg', 100, FALSE, -1)
-				break
+		var/obj/structure/roguemachine/mail/X = find_hermes_by_directory_number(box2find)
+		if(X)
+			found = TRUE
+			P.mailer = sentfrom
+			P.mailedto = send2place
+			P.update_icon()
+			P.forceMove(X.loc)
+			X.say("New mail!")
+			playsound(X, 'sound/misc/hiss.ogg', 100, FALSE, -1)
 		if(found)
 			visible_message(span_warning("[user] sends something."))
 			playsound(loc, 'sound/misc/disposalflush.ogg', 100, FALSE, -1)
@@ -134,6 +136,20 @@
 		else
 			to_chat(user, span_warning("Failed to send it. Bad number?"))
 	else
+		var/obj/structure/roguemachine/mail/addressed_machine = find_hermes_by_address(send2place)
+		if(addressed_machine)
+			P.mailer = sentfrom
+			P.mailedto = send2place
+			P.update_icon()
+			P.forceMove(addressed_machine.loc)
+			addressed_machine.say("New mail!")
+			playsound(addressed_machine, 'sound/misc/hiss.ogg', 100, FALSE, -1)
+			visible_message(span_warning("[user] sends something."))
+			playsound(loc, 'sound/misc/disposalflush.ogg', 100, FALSE, -1)
+			SStreasury.give_money_treasury(coin_loaded, "Mail")
+			coin_loaded = FALSE
+			update_icon()
+			return
 		if(!send2place)
 			return
 		if(SSroguemachine.hermailermaster)
@@ -491,24 +507,22 @@
 			to_chat(user, span_warning("The machine doesn't respond."))
 			return
 		if(alert(user, "Send Mail?",,"YES","NO") == "YES")
-			var/send2place = input(user, "Where to? (Person or #number)", "ROGUETOWN", null)
+			var/send2place = input(user, "Where to? (Person, address or #number)", "ROGUETOWN", null)
 			var/sentfrom = input(user, "Who is this from? (Leave blank to send anonymously)", "ROGUETOWN", null)
 			if(!sentfrom)
 				sentfrom = "Anonymous"
 			if(findtext(send2place, "#"))
 				var/box2find = text2num(copytext(send2place, findtext(send2place, "#")+1))
-				testing("box2find [box2find]")
 				var/found = FALSE
-				for(var/obj/structure/roguemachine/mail/X in SSroguemachine.hermailers)
-					if(X.ournum == box2find)
-						found = TRUE
-						P.mailer = sentfrom
-						P.mailedto = send2place
-						P.update_icon()
-						P.forceMove(X.loc)
-						X.say("New mail!")
-						playsound(X, 'sound/misc/hiss.ogg', 100, FALSE, -1)
-						break
+				var/obj/structure/roguemachine/mail/X = find_hermes_by_directory_number(box2find)
+				if(X)
+					found = TRUE
+					P.mailer = sentfrom
+					P.mailedto = send2place
+					P.update_icon()
+					P.forceMove(X.loc)
+					X.say("New mail!")
+					playsound(X, 'sound/misc/hiss.ogg', 100, FALSE, -1)
 				if(found)
 					visible_message(span_warning("[user] sends something."))
 					playsound(loc, 'sound/misc/disposalflush.ogg', 100, FALSE, -1)
@@ -516,6 +530,17 @@
 				else
 					to_chat(user, span_warning("Cannot send it. Bad number?"))
 			else
+				var/obj/structure/roguemachine/mail/addressed_machine = find_hermes_by_address(send2place)
+				if(addressed_machine)
+					P.mailer = sentfrom
+					P.mailedto = send2place
+					P.update_icon()
+					P.forceMove(addressed_machine.loc)
+					addressed_machine.say("New mail!")
+					playsound(addressed_machine, 'sound/misc/hiss.ogg', 100, FALSE, -1)
+					visible_message(span_warning("[user] sends something."))
+					playsound(loc, 'sound/misc/disposalflush.ogg', 100, FALSE, -1)
+					return
 				if(!send2place)
 					return
 				var/mob/living/carbon/human/mailrecipient = null
@@ -606,26 +631,16 @@
 
 /obj/structure/roguemachine/mail/examine(mob/user)
 	. = ..()
-	. += "<a href='?src=[REF(src)];directory=1'>Directory:</a> [mailtag]"
-
-/obj/structure/roguemachine/mail/Topic(href, href_list)
-	..()
-
-	if(!usr)
-		return
-
-	if(href_list["directory"])
-		view_directory(usr)
+	var/suffix = mailtags ? ", [mailtags]" : ""
+	. += "<a href='?src=[REF(src)];directory=1'>Directory:</a> [mailtag][suffix]"
 
 /obj/structure/roguemachine/mail/proc/view_directory(mob/user)
 	var/dat
-	for(var/obj/structure/roguemachine/mail/X in SSroguemachine.hermailers)
-		if(X.obfuscated)
-			continue
-		if(X.mailtag)
-			dat += "#[X.ournum] [X.mailtag]<br>"
-		else
-			dat += "#[X.ournum] [capitalize(get_area_name(X))]<br>"
+	var/list/entries = get_hermes_directory_entries(FALSE)
+	for(var/list/entry in entries)
+		var/directory_num = entry["num"]
+		var/address = entry["address"]
+		dat += "#[directory_num] [address]<br>"
 
 	var/datum/browser/popup = new(user, "hermes_directory", "<center>HERMES DIRECTORY</center>", 387, 420)
 	popup.set_content(dat)
@@ -704,6 +719,72 @@
 			return TRUE
 	return FALSE
 
+/obj/structure/roguemachine/mail/proc/get_delivery_addresses()
+	var/list/addresses = list()
+	if(mailtag)
+		var/primary_address = trim(mailtag)
+		if(length(primary_address))
+			addresses += list(primary_address)
+	if(mailtags)
+		var/list/raw_aliases = splittext(mailtags, ",")
+		for(var/address_tag in raw_aliases)
+			var/clean_alias = trim(address_tag)
+			if(length(clean_alias))
+				addresses += list(clean_alias)
+
+	if(addresses.len)
+		var/list/unique_addresses = list()
+		for(var/address in addresses)
+			if(!(address in unique_addresses))
+				unique_addresses += list(address)
+		return unique_addresses
+
+	return addresses
+
+/obj/structure/roguemachine/mail/proc/get_directory_addresses()
+	var/list/addresses = get_delivery_addresses()
+	if(!addresses.len)
+		addresses += capitalize(get_area_name(src))
+	return addresses
+
+/proc/find_hermes_by_address(address)
+	if(!address)
+		return null
+	var/target = LOWER_TEXT(trim(address))
+	if(!target)
+		return null
+	for(var/obj/structure/roguemachine/mail/X in SSroguemachine.hermailers)
+		for(var/mail_address in X.get_delivery_addresses())
+			if(LOWER_TEXT(trim(mail_address)) == target)
+				return X
+	return null
+
+/proc/get_hermes_directory_entries(include_obfuscated = FALSE)
+	var/list/entries = list()
+	var/directory_num = 1
+	for(var/obj/structure/roguemachine/mail/X in SSroguemachine.hermailers)
+		if(!include_obfuscated && X.obfuscated)
+			continue
+		for(var/address in X.get_directory_addresses())
+			entries += list(list(
+				"num" = directory_num,
+				"machine" = X,
+				"address" = "[address]",
+			))
+			directory_num += 1
+	return entries
+
+/proc/find_hermes_by_directory_number(number)
+	if(!isnum(number) || number < 1)
+		return null
+	for(var/obj/structure/roguemachine/mail/X in SSroguemachine.hermailers)
+		if(X.ournum == number)
+			return X
+	for(var/list/entry in get_hermes_directory_entries(FALSE))
+		if(entry["num"] == number)
+			return entry["machine"]
+	return null
+
 
 /*
 	INQUISITION INTERACTIONS - START
@@ -759,7 +840,7 @@
 		for(var/pack in sortNames(items, order=0))
 			var/datum/inqports/PA = pack
 			var/name = uppertext(PA.name)
-			if(inqonly && !HAS_TRAIT(user, TRAIT_PURITAN) || (PA.maximum && !PA.remaining) || inqcoins < PA.marquescost)
+			if((inqonly && !HAS_TRAIT(user, TRAIT_PURITAN)) || (PA.maximum && !PA.remaining) || (inqcoins < PA.marquescost))
 				contents += "[name]<BR>"
 			else
 				contents += "<a href='?src=[REF(src)];buy=[PA.type]'>[name]</a><BR>"
@@ -774,6 +855,10 @@
 
 /obj/structure/roguemachine/mail/Topic(href, href_list)
 	..()
+	if(href_list["directory"])
+		if(usr)
+			view_directory(usr)
+		return
 	if(!usr.canUseTopic(src, BE_CLOSE))
 		return
 	if(href_list["eject"])
@@ -820,3 +905,4 @@
 /*
 	INQUISITION INTERACTIONS - END
 */
+ 

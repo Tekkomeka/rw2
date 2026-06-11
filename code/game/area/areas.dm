@@ -116,6 +116,8 @@
 	var/deathsight_message = "a locale wreathed in enigmatic fog"
 
 	var/coven_protected = FALSE
+	/// If true, Kingsfield role pacifism is disabled while in this area.
+	var/pacifismOff = FALSE
 
 	/// If true, speech generated in this area will not propagate to other z-levels, and can only be heard by hearers with a line of sight.
 	var/soundproof = FALSE
@@ -392,6 +394,17 @@ GLOBAL_LIST_EMPTY(teleportlocs)
 	var/mob/living/L = M
 	if(!L.ckey || L.stat == DEAD)
 		return
+
+	var/pacifism_source = "kingsfield_pacifism"
+	if(L.mind?.assigned_role in GLOB.kingsfield_positions)
+		if(pacifismOff)
+			if(HAS_TRAIT_FROM(L, TRAIT_PACIFISM, pacifism_source))
+				REMOVE_TRAIT(L, TRAIT_PACIFISM, pacifism_source)
+		else
+			if(!HAS_TRAIT_FROM(L, TRAIT_PACIFISM, pacifism_source))
+				ADD_TRAIT(L, TRAIT_PACIFISM, pacifism_source)
+		if(enforce_kingsfield_role_area(L, src))
+			return
 
 	// Ambience goes down here -- make sure to list each area separately for ease of adding things in later, thanks! Note: areas adjacent to each other should have the same sounds to prevent cutoff when possible.- LastyScratch
 //	if(L.client && !L.client.ambience_playing && L.client.prefs.toggles & SOUND_SHIP_AMBIENCE)

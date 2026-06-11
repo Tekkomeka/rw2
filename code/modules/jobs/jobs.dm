@@ -187,6 +187,11 @@ GLOBAL_LIST_INIT(tribal_positions, list(
 	"Tribal Villager",
 ))
 
+GLOBAL_LIST_INIT(kingsfield_positions, list(
+	"Kingsfield Visitor",
+	"Ferentian Envoy",
+))
+
 GLOBAL_LIST_INIT(roguewar_positions, list(
 	"Adventurer",
 ))

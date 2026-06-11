@@ -501,7 +501,7 @@ GLOBAL_LIST_INIT(roleplay_readme, world.file2list("strings/rt/rp_prompt.txt"))
 	return JOB_AVAILABLE
 
 /mob/dead/new_player/proc/AttemptLateSpawn(rank)
-	var/error = IsJobUnavailable(rank)
+	var/error = IsJobUnavailable(rank, TRUE)
 	if(error != JOB_AVAILABLE)
 		to_chat(src, span_warning("[get_job_unavailable_error_message(error, rank)]"))
 		return FALSE
@@ -528,7 +528,9 @@ GLOBAL_LIST_INIT(roleplay_readme, world.file2list("strings/rt/rp_prompt.txt"))
 
 	testing("basedtest 1")
 
-	SSjob.AssignRole(src, rank, 1)
+	if(!SSjob.AssignRole(src, rank, TRUE))
+		to_chat(src, span_warning("That role is no longer available."))
+		return FALSE
 	testing("basedtest 2")
 	var/mob/living/character = create_character(TRUE)	//creates the human and transfers vars and mind
 	testing("basedtest 3")
@@ -543,6 +545,9 @@ GLOBAL_LIST_INIT(roleplay_readme, world.file2list("strings/rt/rp_prompt.txt"))
 	testing("basedtest 5")
 
 	if(job && !job.override_latejoin_spawn(character))
+		if(rank == "Kingsfield Visitor" || rank == "Ferentian Envoy")
+			qdel(character)
+			return FALSE
 		testing("basedtest 6")
 		SSjob.SendToLateJoin(character)
 		testing("basedtest 7")
@@ -631,6 +636,7 @@ GLOBAL_LIST_INIT(roleplay_readme, world.file2list("strings/rt/rp_prompt.txt"))
 	omegalist += list(GLOB.wanderer_positions)
 	omegalist += list(GLOB.youngfolk_positions)
 	omegalist += list(GLOB.tribal_positions)
+	omegalist += list(GLOB.kingsfield_positions)
 
 	for(var/list/category in omegalist)
 		if(!SSjob.name_occupations[category[1]])
@@ -652,27 +658,30 @@ GLOBAL_LIST_INIT(roleplay_readme, world.file2list("strings/rt/rp_prompt.txt"))
 		if (length(available_jobs))
 			var/cat_color = SSjob.name_occupations[category[1]].selection_color //use the color of the first job in the category (the department head) as the category color
 			var/cat_name = ""
-			switch (SSjob.name_occupations[category[1]].department_flag)
-				if (NOBLEMEN)
-					cat_name = "Nobles"
-				if (COURTIERS)
-					cat_name = "Courtiers"
-				if (GARRISON)
-					cat_name = "Garrison"
-				if (CHURCHMEN)
-					cat_name = "Churchmen"
-				if (YEOMEN)
-					cat_name = "Yeomen"
-				if (PEASANTS)
-					cat_name = "Peasants"
-				if (YOUNGFOLK)
-					cat_name = "Sidefolk"
-				if (WANDERERS)
-					cat_name = "Wanderers"
-				if (INQUISITION)
-					cat_name = "Inquisition"
-				if (TRIBAL)
-					cat_name = "Tribe"
+			if(category == GLOB.kingsfield_positions)
+				cat_name = "Kingsfield"
+			else
+				switch (SSjob.name_occupations[category[1]].department_flag)
+					if (NOBLEMEN)
+						cat_name = "Nobles"
+					if (COURTIERS)
+						cat_name = "Courtiers"
+					if (GARRISON)
+						cat_name = "Garrison"
+					if (CHURCHMEN)
+						cat_name = "Churchmen"
+					if (YEOMEN)
+						cat_name = "Yeomen"
+					if (PEASANTS)
+						cat_name = "Peasants"
+					if (YOUNGFOLK)
+						cat_name = "Sidefolk"
+					if (WANDERERS)
+						cat_name = "Wanderers"
+					if (INQUISITION)
+						cat_name = "Inquisition"
+					if (TRIBAL)
+						cat_name = "Tribe"
 
 			dat += "<fieldset style='width: 185px; border: 2px solid [cat_color]; display: inline'>"
 			dat += "<legend align='center' style='font-weight: bold; color: [cat_color]'>[cat_name]</legend>"
@@ -703,10 +712,17 @@ GLOBAL_LIST_INIT(roleplay_readme, world.file2list("strings/rt/rp_prompt.txt"))
 					var/used_name = job_datum.display_title || job_datum.title
 					if(client.prefs.pronouns == SHE_HER && job_datum.f_title)
 						used_name = job_datum.f_title
+					var/show_position_indicators = job_datum.show_position_indicators
 					if(job_datum in SSjob.prioritized_jobs)
-						dat += "<a class='job[command_bold]' href='byond://?src=[REF(src)];SelectedJob=[job_datum.title]'><span class='priority'>[used_name] ([job_datum.current_positions])</span></a>"
+						if(show_position_indicators)
+							dat += "<a class='job[command_bold]' href='byond://?src=[REF(src)];SelectedJob=[job_datum.title]'><span class='priority'>[used_name] ([job_datum.current_positions])</span></a>"
+						else
+							dat += "<a class='job[command_bold]' href='byond://?src=[REF(src)];SelectedJob=[job_datum.title]'><span class='priority'>[used_name]</span></a>"
 					else
-						dat += "<font size = 3>[do_elaborate ? "<a href='?src=[REF(job_datum)];jobsubclassinfo=1'><b><font color = '#6b6743'>(!)</font></b></a>" : ""]<a href='byond://?src=[REF(src)];SelectedJob=[job_datum.title]'>[command_bold ? "<b>" : ""][used_name] ([job_datum.current_positions]/[job_datum.total_positions])[command_bold ? "</b>" : ""]</a></font>"
+						if(show_position_indicators)
+							dat += "<font size = 3>[do_elaborate ? "<a href='?src=[REF(job_datum)];jobsubclassinfo=1'><b><font color = '#6b6743'>(!)</font></b></a>" : ""]<a href='byond://?src=[REF(src)];SelectedJob=[job_datum.title]'>[command_bold ? "<b>" : ""][used_name] ([job_datum.current_positions]/[job_datum.total_positions])[command_bold ? "</b>" : ""]</a></font>"
+						else
+							dat += "<font size = 3>[do_elaborate ? "<a href='?src=[REF(job_datum)];jobsubclassinfo=1'><b><font color = '#6b6743'>(!)</font></b></a>" : ""]<a href='byond://?src=[REF(src)];SelectedJob=[job_datum.title]'>[command_bold ? "<b>" : ""][used_name][command_bold ? "</b>" : ""]</a></font>"
 						dat += "<br>"
 
 			dat += "</fieldset><br>"

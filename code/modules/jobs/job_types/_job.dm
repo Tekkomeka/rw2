@@ -1,4 +1,6 @@
 /datum/job
+	/// List of category tags for job filtering and UI
+	var/list/category_tags = list()
 	//The name of the job , used for preferences, bans and more. Make sure you know what you're doing before changing this.
 	var/title = "NOPE"
 	// Display title - If empty, uses the proper title instead
@@ -171,6 +173,9 @@
 	///Whether this class can be clicked on for details.
 	var/class_setup_examine = TRUE
 
+	/// If FALSE, hides slot/position counts in preference and latejoin role displays.
+	var/show_position_indicators = TRUE
+
 	///The social rank of the job, determines the examine text when examining others or being examined
 	var/social_rank = SOCIAL_RANK_DIRT
 
@@ -270,7 +275,7 @@
 		if(Hu.familytree_pref != FAMILY_NONE && !Hu.family_datum)
 			addtimer(CALLBACK(SSfamilytree, TYPE_PROC_REF(/datum/controller/subsystem/familytree, AddLocal), H, Hu.familytree_pref), 5 SECONDS)
 
-	var/department = SSjob.bitflag_to_department(department_flag, obsfuscated_job)
+	var/department = SSjob.get_actors_department(src, H?.mind?.assigned_role)
 	if (!hidden_job)
 		var/mob/living/carbon/human/Hu = H
 		if (istype(H, /mob/living/carbon/human))

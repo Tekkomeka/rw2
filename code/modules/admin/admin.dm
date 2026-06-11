@@ -1357,9 +1357,14 @@
 	set category = "-Special Verbs-"
 	set name = "Back to Lobby"
 
+	if(!ishuman(mob))
+		mob?.returntolobby()
+		return
+
 	var/mob/living/carbon/human/H = mob
 	var/datum/job/mob_job
-	var/target_job = SSrole_class_handler.get_advclass_by_name(H.advjob)
+	var/old_advclass_name = H.selected_advclass ? H.selected_advclass : H.advjob
+	var/target_job = old_advclass_name ? SSrole_class_handler.get_advclass_by_name(old_advclass_name) : null
 
 	if(H.mind)
 		mob_job = SSjob.GetJob(H.mind.assigned_role)
@@ -1367,6 +1372,11 @@
 			mob_job.current_positions = max(0, mob_job.current_positions - 1)
 		if(target_job)
 			SSrole_class_handler.adjust_class_amount(target_job, -1)
+		else if(!target_job && mob_job && length(mob_job.job_subclasses) == 1)
+			var/datum/advclass/single_subclass_type = mob_job.job_subclasses[1]
+			var/datum/advclass/single_subclass = SSrole_class_handler.get_advclass_by_name(initial(single_subclass_type.name))
+			if(single_subclass)
+				SSrole_class_handler.adjust_class_amount(single_subclass, -1)
 		H.mind.unknow_all_people()
 		for(var/datum/mind/MF in get_minds())
 			H.mind.become_unknown_to(MF)
@@ -1376,10 +1386,7 @@
 	else
 		alert(usr, "Target has no mind!") // Optional Error check that may or may not be neccessary
 	GLOB.chosen_names -= H.real_name
-	if(!mob_job)
-		LAZYREMOVE(GLOB.actors_list[SSjob.bitflag_to_department(WANDERERS, FALSE)], H.mobid)
-	else
-		LAZYREMOVE(GLOB.actors_list[SSjob.bitflag_to_department(mob_job.department_flag, mob_job.obsfuscated_job)], H.mobid)
+	LAZYREMOVE(GLOB.actors_list[SSjob.get_actors_department(mob_job, H?.mind?.assigned_role)], H.mobid)
 	LAZYREMOVE(GLOB.roleplay_ads, H.mobid)
 	H.returntolobby()
 
