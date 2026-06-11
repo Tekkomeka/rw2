@@ -29,6 +29,92 @@
 	to_chat(owner, span_warning("The Treefather's vigil fades from me."))
 
 //==============================================================================
+// Dendor Defiler Curse (applied when a non-Dendorite chops a sanctified tree)
+//==============================================================================
+#define DEFILER_FILTER "dendor_defiler_curse"
+
+/atom/movable/screen/alert/status_effect/dendor_defiler
+	name = "Treefather's Wrath"
+	desc = "The Treefather's fury courses through me — I am marked as a defiler of sacred groves."
+	icon_state = "restrained"
+
+/datum/status_effect/debuff/dendor_defiler
+	id = "dendor_defiler"
+	duration = 10 MINUTES
+	alert_type = /atom/movable/screen/alert/status_effect/dendor_defiler
+	effectedstats = list("speed" = -2)
+	/// The client-side mark image shown only to Dendorites.
+	var/image/defiler_mark
+	/// Clients that received the mark image, for cleanup.
+	var/list/mark_clients = list()
+	/// world.time threshold after which oxy damage stops (1 minute from apply).
+	var/oxy_damage_until = 0
+	/// world.time of next brute damage tick (fires every 5 seconds).
+	var/next_brute_time = 0
+	/// world.time of next strangle message tick (fires every 5 seconds).
+	var/next_strangle_time = 0
+
+/datum/status_effect/debuff/dendor_defiler/on_apply()
+	if(isliving(owner))
+		owner.add_filter(DEFILER_FILTER, 2, list("type" = "outline", "color" = "#44FF44", "alpha" = 140, "size" = 1))
+		playsound(owner, 'sound/misc/jack_killing_2.ogg', 80, FALSE)
+		to_chat(owner, span_userdanger("The Treefather's curse seizes me — the forest remembers what I have done!"))
+		to_chat(owner, span_userdanger("The tree's cursed vines coil around my throat, beginning to strangle me!"))
+		oxy_damage_until = world.time + 50 SECONDS
+		next_brute_time = world.time
+		next_strangle_time = world.time
+		defiler_mark = image('icons/effects/effects.dmi', owner, "curse", ABOVE_MOB_LAYER)
+		defiler_mark.color = "#44FF44"
+		for(var/client/CL in GLOB.clients)
+			if(!istype(CL.mob, /mob/living/carbon/human))
+				continue
+			var/mob/living/carbon/human/H = CL.mob
+			if(H.patron?.type == /datum/patron/divine/dendor)
+				CL.images += defiler_mark
+				mark_clients += CL
+	return TRUE
+
+/datum/status_effect/debuff/dendor_defiler/on_remove()
+	if(isliving(owner))
+		owner.remove_filter(DEFILER_FILTER)
+		to_chat(owner, span_warning("The Treefather's curse finally relents — but the forest does not forget."))
+	for(var/client/CL in mark_clients)
+		CL?.images -= defiler_mark
+	mark_clients = list()
+	defiler_mark = null
+
+/datum/status_effect/debuff/dendor_defiler/tick()
+	if(!iscarbon(owner))
+		return
+	var/mob/living/carbon/C = owner
+	if(world.time >= next_brute_time)
+		C.adjustBruteLoss(5)
+		next_brute_time = world.time + 5 SECONDS
+		var/static/list/vine_messages = list(
+			"Thorned vines bite into my flesh!",
+			"The curse's vines tear at my skin!",
+			"The Treefather's vines rake across me!"
+		)
+		to_chat(owner, span_userdanger(pick(vine_messages)))
+	if(world.time <= oxy_damage_until)
+		if(HAS_TRAIT(C, TRAIT_NOBREATH))
+			C.adjustBruteLoss(3)
+		else
+			C.adjustOxyLoss(3)
+			if(world.time >= next_strangle_time)
+				next_strangle_time = world.time + 5 SECONDS
+				var/static/list/strangle_messages = list(
+					"The tree's vines tighten around my throat — I cannot breathe!",
+					"The tree's cursed vines chokes the air from my lungs!",
+					"I gasp for breath as the tree's thorned vines squeeze my neck!"
+				)
+				to_chat(owner, span_userdanger(pick(strangle_messages)))
+	if(prob(20))
+		C.flash_fullscreen("stressflash")
+
+#undef DEFILER_FILTER
+
+//==============================================================================
 // Blessed Druid Armor (reward from Cat 6 ritual)
 //==============================================================================
 
@@ -90,8 +176,11 @@
 	var/active_ritual = null
 	/// Progress for the active ritual: associative list of "key" = deposited_count.
 	var/list/ritual_progress = list()
-	/// Cat1 berry-only tracking: TRUE while current cat1 ritual has only received berry food.
-	var/cat1_all_berries = TRUE
+	// ---- Innate harvest state (Dendor's Harvest) ---------------------------
+	/// Number of food items offered since last innate harvest reward.
+	var/harvest_count = 0
+	/// TRUE while all innate harvest offerings so far have been berries.
+	var/innate_harvest_all_berries = TRUE
 	/// Armor held for cat6 transmutation. Stored at the tree's turf until completion.
 	var/obj/item/ritual_armor = null
 
@@ -139,12 +228,20 @@
 	var/datum/sanctified_tree_data/tree_data
 	/// If FALSE (for sanctified_wise trees), hides ritual and wedding hints in examine.
 	var/show_ritual_hints = TRUE
+	/// TRUE while a fire suppression timer is already queued.
+	var/fire_suppression_queued = FALSE
+	/// TRUE after suppress_fire fires — tree no longer takes fire damage.
+	var/fire_immune = FALSE
+	/// Last non-Dendorite carbon who threw an item at this tree (for fire-kill debuff).
+	var/mob/living/carbon/last_fire_attacker
 	/// Current max_integrity bonus from nearby living trees.
 	var/integrity_bonus = 0
 	/// SSprocessing dt accumulator — recalculates bonus every 60 seconds.
 	var/bonus_check_elapsed = 0
 	/// SSprocessing dt accumulator — restores integrity periodically.
 	var/integrity_regen_elapsed = 0
+	/// SSprocessing dt accumulator — scans for fire on the tree every 5 seconds.
+	var/fire_check_elapsed = 0
 
 /obj/structure/flora/roguetree/wise/sanctified/Initialize(mapload)
 	. = ..()
@@ -203,6 +300,22 @@
 		integrity_regen_elapsed = 0
 		if(obj_integrity < max_integrity)
 			obj_integrity = min(obj_integrity + 10, max_integrity)
+	fire_check_elapsed += dt
+	if(fire_check_elapsed >= 5 SECONDS)
+		fire_check_elapsed = 0
+		var/has_fire = FALSE
+		for(var/obj/effect/hotspot/H in loc)
+			has_fire = TRUE
+			break
+		if(!has_fire)
+			for(var/turf/T in range(1, src))
+				for(var/obj/effect/hotspot/H in T)
+					has_fire = TRUE
+					break
+				if(has_fire)
+					break
+		if(has_fire)
+			suppress_fire()
 	if(!tree_data)
 		return
 	if(tree_data.has_slow_aura)
@@ -272,7 +385,6 @@
 
 	// No active ritual — show the category picker.
 	// Display order and skill gates:
-	//   cat1 (Dendor's Harvest)    — None
 	//   cat8 (Nature's Union)      — Novice
 	//   cat10 (Floral Conjuration) — Novice
 	//   cat2 (Fungal Vigil)        — Apprentice
@@ -283,10 +395,10 @@
 	//   cat9 (Harvest Bloomstone)  — Expert
 	//   cat3 (Fey Weaving)         — Expert
 	//   cat6 (Nature's Temper)     — Master
-	//   cat11 (Winged Rebirth)   — Legendary
+	//   cat11 (Winged Rebirth)     — Master
 	var/list/cat_opts = list()
 	var/list/cat_map = list()
-	for(var/cat in list("cat1", "cat8", "cat10", "cat2", "cat5", "cat12", "cat4", "cat7", "cat9", "cat3", "cat6", "cat11"))
+	for(var/cat in list("cat8", "cat10", "cat2", "cat5", "cat12", "cat4", "cat7", "cat9", "cat3", "cat6", "cat11"))
 		var/cat_name = get_ritual_display_name(cat)
 		if(is_once_per_tree(cat) && (cat in tree_data.rituals_completed))
 			cat_opts["[cat_name] (completed)"] = null
@@ -319,12 +431,9 @@
 			if("cat9", "cat3")
 				required_level = SKILL_LEVEL_EXPERT
 				required_name = "Expert"
-			if("cat6")
+			if("cat6", "cat11")
 				required_level = SKILL_LEVEL_MASTER
 				required_name = "Master"
-			if("cat11")
-				required_level = SKILL_LEVEL_LEGENDARY
-				required_name = "Legendary"
 		if(required_level > 0 && druidic_level < required_level)
 			to_chat(user, span_warning("The Treefather will not reveal [get_ritual_display_name(selected)] to one unprepared — [required_name] Druidic Trickery is required."))
 			return
@@ -342,8 +451,6 @@
 	tree_data.ritual_progress = list()
 	for(var/key in req)
 		tree_data.ritual_progress[key] = 0
-	if(selected == "cat1")
-		tree_data.cat1_all_berries = TRUE
 	to_chat(user, span_notice("I begin the [get_ritual_display_name(selected)] ritual. Offer items by clicking the tree while holding them. Use the amulet only if I need to cancel."))
 	show_ritual_requirements(user, selected)
 
@@ -358,7 +465,6 @@
 
 /obj/structure/flora/roguetree/wise/sanctified/proc/get_ritual_display_name(category)
 	switch(category)
-		if("cat1") return "Dendor's Harvest"
 		if("cat2") return "Fungal Vigil"
 		if("cat3") return "Fey Weaving"
 		if("cat12") return "Timber's Tithe"
@@ -375,7 +481,6 @@
 /// Returns XP awarded to the player upon completing a ritual.
 /obj/structure/flora/roguetree/wise/sanctified/proc/get_ritual_xp(category)
 	switch(category)
-		if("cat1")  return 5
 		if("cat2")  return 25
 		if("cat3")  return 50
 		if("cat4")  return 100
@@ -389,17 +494,16 @@
 	return 0
 
 /obj/structure/flora/roguetree/wise/sanctified/proc/is_once_per_tree(category)
-	return (category in list("cat4", "cat5", "cat6", "cat7", "cat9", "cat10", "cat11")) // cat12 is repeatable
+	return (category in list("cat4", "cat5", "cat6", "cat7", "cat10", "cat11")) // cat9 and cat12 are repeatable
 
 /// Returns associative list of offering key -> required count for the given category.
 /obj/structure/flora/roguetree/wise/sanctified/proc/get_required_offerings(category)
 	switch(category)
-		if("cat1") return list("food_item" = 6)
 		if("cat2") return list("manabloom_or_manacrystal" = 10)
 		if("cat3") return list("runed_or_leyline" = 1, "blessed_powder_alt" = 4)
 		if("cat4") return list("boulder_cat4" = 5, "any_stone_cat4" = 15)
 		if("cat5") return list("vital_item" = 10, "ash" = 10, "compost" = 10)
-		if("cat6") return list("zizobane" = 5, "runed_artifact" = 2, "druid_armor" = 1, "volf_head" = 1, "spider_head" = 1, "tree_seed" = 1, "blessed_seed_powder" = 1, "holy_water_container" = 1)
+		if("cat6") return list("zizobane" = 2, "runed_artifact" = 2, "druid_armor" = 1, "volf_head" = 1, "spider_head" = 1, "tree_seed" = 1, "blessed_seed_powder" = 1, "holy_water_container" = 1)
 		if("cat7") return list("leechtick" = 1, "bones" = 4)
 		if("cat8") return list("wedding_flower" = 1)
 		if("cat9") return list("boulder_only" = 1, "magic_stone_or_essence" = 1, "blessed_powder" = 5)
@@ -449,7 +553,7 @@
 		if("lux") return "Lux"
 		if("leechtick") return "Bloated leech tick"
 		if("bones") return "Bones"
-		if("wedding_flower") return "Eoran peace flower"
+		if("wedding_flower") return "Eoran peace flower OR rosa bouquet"
 		if("boulder_only") return "A large boulder"
 		if("magic_stone_or_essence") return "An enchanted stone (magic power 5+), essence of wilderness, or essence of lumber"
 		if("blessed_powder") return "Blessed seed powder"
@@ -532,9 +636,6 @@
 					break
 				if(!check_offering_match(key, sack_item))
 					continue
-				if(tree_data.active_ritual == "cat1" && key == "food_item")
-					if(!istype(sack_item, /obj/item/reagent_containers/food/snacks/grown/berries))
-						tree_data.cat1_all_berries = FALSE
 				consume_offering(key, sack_item, user)
 				current++
 				tree_data.ritual_progress[key] = current
@@ -557,10 +658,6 @@
 			continue
 		if(!check_offering_match(key, held))
 			continue
-		// Track whether cat1 offering is a berry.
-		if(tree_data.active_ritual == "cat1" && key == "food_item")
-			if(!istype(held, /obj/item/reagent_containers/food/snacks/grown/berries))
-				tree_data.cat1_all_berries = FALSE
 		consume_offering(key, held, user)
 		tree_data.ritual_progress[key] = current + 1
 		playsound(get_turf(src), 'sound/magic/churn.ogg', 40, FALSE)
@@ -669,7 +766,7 @@
 		if("bones")
 			return istype(held, /obj/item/natural/bone) || istype(held, /obj/item/alch/bone)
 		if("wedding_flower")
-			return istype(held, /obj/item/clothing/head/peaceflower)
+			return istype(held, /obj/item/clothing/head/peaceflower) || istype(held, /obj/item/bouquet/rosa)
 		if("boulder_only")
 			return istype(held, /obj/item/natural/rock)
 		if("magic_stone_or_essence")
@@ -714,11 +811,8 @@
 			// Drain blessed water but leave the container.
 			held.reagents.remove_reagent(/datum/reagent/water/blessed, 30)
 		if("bloomstone")
-			// Force the bloomstone to drain all charges so Destroy() actually deletes it.
-			held.forceMove(get_turf(src))
-			var/obj/item/alch/bloomstone/offered = held
-			offered.charges = 1
-			qdel(offered)
+			// Use del() to bypass Destroy() entirely — avoids stone dust and QDEL_HINT_LETMELIVE.
+			del(held)
 		else
 			qdel(held)
 
@@ -749,7 +843,6 @@
 	if(ritual_xp > 0 && user.mind)
 		user.mind.add_sleep_experience(/datum/skill/magic/druidic, ritual_xp)
 	switch(cat)
-		if("cat1") reward_cat1(user)
 		if("cat2") reward_cat2(user)
 		if("cat3") reward_cat3(user)
 		if("cat4") reward_cat4(user)
@@ -778,25 +871,29 @@
 // Ritual Rewards
 //==============================================================================
 
-/// Cat 1 — Dendor's Harvest: seed bounty (repeatable).
-/// Offerings: 5 any fruit/grain/vegetable food items (rotten okay).
-/// Reward (normal): 1 random misc seed + 1 tree seed (5% sakura, 10% pine, 85% regular).
-/// Reward (berry special case, all 5 berries): 1 wild bush seed + 50% chance flower seed.
-/obj/structure/flora/roguetree/wise/sanctified/proc/reward_cat1(mob/living/user)
+/// Cat 1 — Dendor's Harvest: seed bounty (repeatable, now innate).
+/// Offerings: 6 any fruit/grain/vegetable food items offered hand-by-hand.
+/// Reward (normal): 20% chance misc seed + 1 tree seed (5% sakura, 10% pine, 85% regular).
+/// Reward (berry special case, all 6 berries): 1 wild bush seed + 50% chance flower seed.
+/obj/structure/flora/roguetree/wise/sanctified/proc/reward_cat1_innate(mob/living/user)
 	var/turf/T = get_turf(user)
-	if(tree_data.cat1_all_berries)
-		// Berry special case: all 5 were berries → wild thorny berry hedge seed + possible flower
+	playsound(get_turf(src), 'sound/ambience/noises/mystical (4).ogg', 70, TRUE)
+	visible_message(span_green("The [src.name] pulses with golden light as [user.name] brings the treefather's bounty!"))
+	if(user.mind)
+		user.mind.add_sleep_experience(/datum/skill/magic/druidic, 5)
+	if(tree_data.innate_harvest_all_berries)
+		// Berry special case: all 6 were berries → wild thorny berry hedge seed + possible flower
 		new /obj/item/seeds/bush(T)
 		if(prob(50))
 			new /obj/item/seeds/flower(T)
 		to_chat(user, span_green("The roots twist with thorny energy — a wild hedge sapling seed tumbles forth."))
 		return
-	// Normal reward: 1 misc seed from Dendor's garden + 1 tree seed
+	// Normal reward: 20% chance misc seed from Dendor's garden + 1 tree seed
 	var/misc = pickweight(list(
 		/obj/item/seeds/tea                          = 10,
 		/obj/item/seeds/coffee                       = 10,
 		/obj/item/herbseed/manabloom                 = 8,
-		/obj/item/seeds/swampweed                    = 8,
+		/obj/item/seeds/swampweed                     = 8,
 		/obj/item/seeds/apple                        = 6,
 		/obj/item/seeds/pear                         = 6,
 		/obj/item/seeds/plum                         = 6,
@@ -824,7 +921,8 @@
 		/obj/item/seeds/pumpkin                      = 3,
 		/obj/item/seeds/berryrogue                   = 3
 	))
-	new misc(T)
+	if(prob(20))
+		new misc(T)
 	// Tree seed: 5% sakura, 10% pine, 85% regular
 	var/tree_type = pickweight(list(
 		/obj/item/seeds/treesap/sakura = 5,
@@ -915,7 +1013,7 @@
 	visible_message(span_green("A peace flower drifts to the roots of [src.name] — the blessings of Dendor and Eora are invoked. Two souls may now offer their bitten apple to be wed beneath this tree."))
 	to_chat(user, span_notice("The ceremony has begun. Both partners should bite the same apple once each, then hand it to the tree to be wed. The one handing the apple over will decide the surname."))
 
-/// Cat 9 — Harvest Bloomstone: a 20-use blessed seed powder stone (once per tree).
+/// Cat 9 — Harvest Bloomstone: a 20-use blessed seed powder stone (repeatable).
 /// Offerings: 1 boulder + 1 enchanted stone (magic_power 10+) + 5 blessed seed powders.
 /// Requires Expert Druidic Trickery to initiate (gated in open_ritual_menu).
 /obj/structure/flora/roguetree/wise/sanctified/proc/reward_cat9(mob/living/user)
@@ -966,12 +1064,13 @@
 		ws.possible_shapes += /mob/living/carbon/human/species/wildshape/crow
 	to_chat(H, span_green("The knowledge of bat and crow forms take root in my soul. I can now call shift into them through Beast Form."))
 
+/// Cat 12 — Timber's Tithe: yields 2 blessed logs (repeatable).
+/// Offerings: 5 tree saplings of any type.
 /obj/structure/flora/roguetree/wise/sanctified/proc/reward_cat12(mob/living/user)
 	// Spawn 2 blessed logs at the player's feet as the Treefather's gift.
 	var/turf/T = get_turf(user)
 	for(var/i in 1 to 2)
-		var/obj/item/grown/log/tree/log = new(T)
-		log.bless_log()
+		new /obj/item/grown/log/tree/blessed(T)
 	to_chat(user, span_green("Through the Treefather's power, the tree's limbs shed and regrow, with blessed logs now at my feet."))
 
 //==============================================================================
@@ -1202,8 +1301,6 @@
 	H.mind.AddSpell(new /obj/effect/proc_holder/spell/targeted/lesser_dryad_special)
 	H.mind.AddSpell(new /obj/effect/proc_holder/spell/invoked/minion_order/lesser_dryad)
 
-	// Register tree destruction signal is no longer needed — cleanup is handled in Destroy().
-
 	visible_message(span_boldwarning("[H.name]'s hand is pressed against the bark — a flash of gold seals the pact!"))
 	playsound(get_turf(src), 'sound/ambience/noises/mystical (4).ogg', 70, TRUE)
 	to_chat(H, span_green("My soul is bound to this sanctified tree. Should it fall, a part of me falls with it."))
@@ -1302,6 +1399,7 @@
 	var/mob/living/carbon/human/H = user
 	if(H.patron?.type != /datum/patron/divine/dendor)
 		return
+	. += span_info("You may offer produce directly to the tree to receive saplings and seeds. ([tree_data?.harvest_count || 0]/6 offered so far.)")
 	if(show_ritual_hints)
 		. += span_notice("Hold the Dendor amulet against this tree to start or cancel a Treefather bounty.")
 		. += span_notice("Alternatively, touch-intent with an empty hand while wearing the amulet opens the ritual menu.")
@@ -1363,6 +1461,46 @@
 		open_ritual_menu(user)
 		return
 
+	// Innate Dendor's Harvest: food offerings accumulate at any time (even during an active ritual). Every 6 → reward.
+	if(istype(user, /mob/living/carbon/human))
+		var/mob/living/carbon/human/Hh = user
+		if(Hh.patron?.type == /datum/patron/divine/dendor)
+			// Sack/storage: offer all valid food items from the bag at once.
+			if(istype(I, /obj/item/storage))
+				var/obj/item/storage/bag = I
+				var/offered = 0
+				for(var/obj/item/food_item in bag.contents)
+					if(!check_offering_match("food_item", food_item))
+						continue
+					if(istype(food_item, /obj/item/reagent_containers/food/snacks/zizo_bane))
+						continue // Zizo bane is a ritual ingredient — don't consume it innately.
+					if(!istype(food_item, /obj/item/reagent_containers/food/snacks/grown/berries))
+						tree_data.innate_harvest_all_berries = FALSE
+					qdel(food_item)
+					tree_data.harvest_count++
+					offered++
+					if(tree_data.harvest_count >= 6)
+						tree_data.harvest_count = 0
+						reward_cat1_innate(user)
+						tree_data.innate_harvest_all_berries = TRUE
+				if(offered)
+					playsound(get_turf(src), 'sound/magic/churn.ogg', 40, FALSE)
+					to_chat(user, span_notice("I offer produce from my sack to the Treefather's roots. ([tree_data.harvest_count]/6)"))
+					return
+			// Single item in hand.
+			if(check_offering_match("food_item", I) && !istype(I, /obj/item/reagent_containers/food/snacks/zizo_bane))
+				if(!istype(I, /obj/item/reagent_containers/food/snacks/grown/berries))
+					tree_data.innate_harvest_all_berries = FALSE
+				qdel(I)
+				tree_data.harvest_count++
+				playsound(get_turf(src), 'sound/magic/churn.ogg', 40, FALSE)
+				to_chat(user, span_notice("I offer produce to the Treefather's roots. ([tree_data.harvest_count]/6)"))
+				if(tree_data.harvest_count >= 6)
+					tree_data.harvest_count = 0
+					reward_cat1_innate(user)
+					tree_data.innate_harvest_all_berries = TRUE
+				return
+
 	// While a ritual is active, offerings are made by clicking the tree with an item in-hand.
 	if(tree_data?.active_ritual && istype(user, /mob/living/carbon/human))
 		var/mob/living/carbon/human/H = user
@@ -1371,12 +1509,75 @@
 				return
 	return ..()
 
+/obj/structure/flora/roguetree/wise/sanctified/fire_act(added, maxstacks)
+	if(fire_immune)
+		return
+	// Attribute this fire event to the nearest non-Dendorite carbon in range
+	// so fire-spell kills apply the curse on destruction.
+	for(var/mob/living/carbon/C in range(8, src))
+		if(C.patron?.type == /datum/patron/divine/dendor)
+			continue
+		last_fire_attacker = C
+		break
+	. = ..()
+	if(!fire_suppression_queued)
+		fire_suppression_queued = TRUE
+		addtimer(CALLBACK(src, PROC_REF(suppress_fire)), 5 SECONDS)
+
+/// Extinguishes the tree's own fire sprite but leaves hotspots on the turf intact.
+/// Called from fire_act's 5-second timer. Sets fire_immune TRUE for 5 seconds so the
+/// tree visually suppresses itself, but can be re-ignited by persistent floor fire once immunity expires.
+/obj/structure/flora/roguetree/wise/sanctified/proc/suppress_fire()
+	fire_suppression_queued = FALSE
+	if(QDELETED(src) || fire_immune)
+		return
+	fire_immune = TRUE
+	visible_message(span_warning("The sanctified tree's ancient magic surges — smothering the flames!"))
+	extinguish()
+	addtimer(VARSET_CALLBACK(src, fire_immune, FALSE), 5 SECONDS)
+
 /obj/structure/flora/roguetree/wise/sanctified/obj_destruction(damage_flag)
 	set_light(0)
 	visible_message(span_warning("The sanctified tree's golden light dies as it falls — the Treefather's blessing is broken!"))
+	if(last_fire_attacker && !QDELETED(last_fire_attacker))
+		last_fire_attacker.apply_status_effect(/datum/status_effect/debuff/dendor_defiler)
 	var/obj/item/grown/log/tree/blessed_log = new(loc)
 	blessed_log.bless_log()
 	return ..()
+
+/// 20% chance (30% with Bulwark aura) to stun and knockdown a non-Dendorite carbon attacker for 0.5 seconds.
+/// Also deals 5 brute if the Bulwark aura (cat4) is active on this tree.
+/obj/structure/flora/roguetree/wise/sanctified/proc/try_root_attacker(mob/living/attacker)
+	if(!iscarbon(attacker) || !prob(tree_data?.has_slow_aura ? 30 : 20))
+		return
+	var/mob/living/carbon/C = attacker
+	if(C.patron?.type == /datum/patron/divine/dendor)
+		return
+	C.Stun(5)
+	C.Knockdown(5)
+	if(tree_data?.has_slow_aura)
+		C.adjustBruteLoss(5)
+	visible_message(span_userdanger("The Treefather's wrath erupts — roots surge from the earth and seize [C]!"))
+
+/obj/structure/flora/roguetree/wise/sanctified/attacked_by(obj/item/I, mob/living/user)
+	try_root_attacker(user)
+	var/was_destroyed = obj_destroyed
+	. = ..()
+	if(!was_destroyed && obj_destroyed && iscarbon(user))
+		var/mob/living/carbon/C = user
+		if(C.patron?.type != /datum/patron/divine/dendor)
+			C.apply_status_effect(/datum/status_effect/debuff/dendor_defiler)
+
+/obj/structure/flora/roguetree/wise/sanctified/hitby(atom/movable/AM, skipcatch, hitpush, blocked, datum/thrownthing/throwingdatum, damage_flag)
+	. = ..()
+	if(isitem(AM))
+		var/obj/item/I = AM
+		if(I.throwforce && ismob(I.thrownby))
+			try_root_attacker(I.thrownby)
+			if(iscarbon(I.thrownby))
+				var/mob/living/carbon/C = I.thrownby
+				if(C.patron?.type != /datum/patron/divine/dendor)
+					last_fire_attacker = C
 
 //==============================================================================
 // Sanctified Wise Tree

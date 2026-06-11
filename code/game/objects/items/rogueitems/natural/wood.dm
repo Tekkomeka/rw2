@@ -34,6 +34,12 @@
 	remove_filter("blessed_log_outline")
 	return ..()
 
+// Pre-blessed large log subtype - spawned directly by the Timber Tithe rite.
+// Required as a typed path for crafting recipe matching.
+/obj/item/grown/log/tree/blessed/Initialize(mapload)
+	. = ..()
+	bless_log()
+
 /obj/item/grown/log/tree/examine(mob/user)
 	. = ..()
 	if(blessed)
@@ -64,6 +70,14 @@
 			new /obj/item/grown/log/tree/small(get_turf(src.loc))
 			if(prob(skill_level + user.goodluck(2)))	// when sawing instead of essence you get extra small log
 				new /obj/item/grown/log/tree/small(get_turf(src.loc))
+			if(blessed)
+				if(prob(50))
+					to_chat(user, span_notice("Dendor's blessing preserves abundant timber, nearly doubling my yield."))
+					new /obj/item/grown/log/tree/small(get_turf(src))
+					new /obj/item/grown/log/tree/small(get_turf(src))
+				else if(prob(80))
+					to_chat(user, span_notice("Dendor's blessing preserves more usable timber for my efforts."))
+					new /obj/item/grown/log/tree/small(get_turf(src))
 			if(prob(skill_level + user.goodluck(2)))	// same rate as chopping for lumber essence
 				new /obj/item/grown/log/tree/small/essence(get_turf(src.loc))
 			if(user.is_holding(src))

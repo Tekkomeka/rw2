@@ -35,6 +35,8 @@
 	var/light_devotion = 5
 	var/water_moisten = 2
 	var/lay_hands_devotion = 10
+	/// The soil plot currently being watered by the fill loop. Set when watering starts; updated to redirect to a new plot mid-cast; null when idle.
+	var/obj/structure/soil/orison_soil_target = null
 
 /obj/item/melee/touch_attack/orison/attack_self()
 	qdel(src)
@@ -50,9 +52,7 @@
 	var/fatigue_used
 	switch (user.used_intent.type)
 		if (/datum/intent/fill)
-			fatigue_used = create_water(target, user)
-			if (fatigue_used)
-				qdel(src)
+			create_water(target, user)
 		if (INTENT_HELP)
 			fatigue_used = thaumaturgy(target, user)
 			if (fatigue_used)
@@ -375,6 +375,7 @@
 
 		var/holy_skill = user.get_skill_level(attached_spell.associated_skill)
 		var/drip_speed = 56 - (holy_skill * 8)
+		drip_speed = round(drip_speed * 0.5) // Containers fill at 50% faster tick rate
 		var/fatigue_spent = 0
 		var/fatigue_used = max(3, holy_skill)
 		while (do_after(user, drip_speed, target = thing))
@@ -395,7 +396,7 @@
 			user.devotion?.update_devotion(-1.0)
 
 			if (prob(80))
-				playsound(user, 'sound/items/fillcup.ogg', 55, TRUE)
+				playsound(user, pick('sound/items/fillcup.ogg','sound/foley/waterwash (1).ogg','sound/foley/waterwash (2).ogg'), 55, TRUE)
 		
 		return min(50, fatigue_spent)
 	else if (istype(thing, /obj/item/natural/cloth))
@@ -408,5 +409,47 @@
 		the_cloth.wet = holy_skill * 5
 		user.visible_message(span_info("[user] closes [user.p_their()] eyes in prayer, beads of moisture coalescing in [user.p_their()] hands to moisten [the_cloth]."), span_notice("I utter forth a plea to [user.patron.name] for succour, and will moisture into [the_cloth]. I should be able to clean with it properly now."))
 		return water_moisten
-	else
-		to_chat(user, span_info("I'll need to find a container that can hold water."))
+	else if(istype(thing, /obj/structure/soil))
+		var/obj/structure/soil/target_soil = thing
+		if(target_soil.water >= MAX_PLANT_WATER)
+			to_chat(user, span_warning("[thing] is already saturated with water."))
+			return
+
+		// If already watering a soil plot, just redirect to the new one.
+		if(orison_soil_target)
+			orison_soil_target = target_soil
+			to_chat(user, span_notice("I redirect the flow towards [target_soil]..."))
+			return 0
+
+		user.visible_message(span_info("[user] closes [user.p_their()] eyes in prayer and extends a hand towards [thing] as water seeps from [user.p_their()] fingertips..."), span_notice("I utter forth a plea to [user.patron.name] for succour, and will moisture into [thing]..."))
+
+		var/holy_skill = user.get_skill_level(attached_spell.associated_skill)
+		var/drip_speed = 56 - (holy_skill * 8)
+		drip_speed = round(drip_speed * 0.5)
+		var/fatigue_spent = 0
+		var/fatigue_used = max(3, holy_skill)
+		orison_soil_target = target_soil
+		while(do_after(user, drip_speed, target = user))
+			target_soil = orison_soil_target
+			if(!target_soil || QDELETED(target_soil))
+				break
+			if(!target_soil.Adjacent(user))
+				to_chat(user, span_warning("I am too far from [target_soil] — the blessing fades!"))
+				break
+			if(user.devotion.devotion - fatigue_used <= 0)
+				break
+
+			target_soil.adjust_water(round(MAX_PLANT_WATER * 0.25)) // 25% of max water per tick
+			fatigue_spent += fatigue_used
+			user.stamina_add(fatigue_used)
+			user.devotion?.update_devotion(-1.0)
+
+			if(prob(80))
+				playsound(user, pick('sound/foley/waterwash (1).ogg','sound/foley/waterwash (2).ogg','sound/items/fillcup.ogg'), 55, TRUE)
+
+			if(target_soil.water >= MAX_PLANT_WATER)
+				to_chat(user, span_notice("The soil is fully saturated."))
+				break
+
+		orison_soil_target = null
+		return 0

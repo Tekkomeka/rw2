@@ -44,6 +44,8 @@ GLOBAL_LIST_EMPTY(soil_list)
 	var/soil_decay_time = SOIL_DECAY_TIME
 	///The time remaining in which the soil was given special fertilizer, effect is similar to being blessed but with less beneficial effects
 	var/fertilized_time = 0
+	/// World time when a fully-grown swampweed plant will go wild if unharvested. -1 means inactive.
+	var/swampweed_overgrow_at = -1
 
 /obj/structure/soil/Initialize(mapload)
 	. = ..()
@@ -61,7 +63,6 @@ GLOBAL_LIST_EMPTY(soil_list)
 /obj/structure/soil/proc/user_harvests(mob/living/user)
 	if(!produce_ready)
 		return
-	apply_farming_fatigue(user, 5)
 	add_sleep_experience(user, /datum/skill/labor/farming, user.STAINT * 2)
 
 	var/farming_skill = user.get_skill_level(/datum/skill/labor/farming)
@@ -139,12 +140,14 @@ GLOBAL_LIST_EMPTY(soil_list)
 
 /obj/structure/soil/proc/try_handle_tilling(obj/item/attacking_item, mob/user, params)
 	if(istype(attacking_item, /obj/item/rogueweapon/hoe))
-		var/is_legendary = FALSE
-		if(user.get_skill_level(/datum/skill/labor/farming) == SKILL_LEVEL_LEGENDARY)
-			is_legendary = TRUE
-		var/work_time = 4 SECONDS
-		if(is_legendary)
-			work_time = 1.5 SECONDS //this is then by get_farming_do_time to around .5 seconds
+		var/work_time
+		switch(user.get_skill_level(/datum/skill/labor/farming))
+			if(SKILL_LEVEL_LEGENDARY)  work_time = 0.5 SECONDS  // fastest
+			if(SKILL_LEVEL_MASTER)     work_time = 1 SECONDS
+			if(SKILL_LEVEL_EXPERT)     work_time = 1.5 SECONDS
+			if(SKILL_LEVEL_JOURNEYMAN) work_time = 2 SECONDS
+			if(SKILL_LEVEL_APPRENTICE) work_time = 2.5 SECONDS
+			else                       work_time = 3 SECONDS  // no skill = stone hoe speed
 		to_chat(user, span_notice("I begin to till the soil..."))
 		playsound(src,'sound/items/dig_shovel.ogg', 100, TRUE)
 		if(do_after(user, get_farming_do_time(user, work_time), target = src))
@@ -357,6 +360,7 @@ GLOBAL_LIST_EMPTY(soil_list)
 	if(plant_health <= 0)
 		plant_dead = TRUE
 		produce_ready = FALSE
+		swampweed_overgrow_at = -1
 		update_icon()
 
 /obj/structure/soil/Initialize(mapload)
@@ -371,6 +375,10 @@ GLOBAL_LIST_EMPTY(soil_list)
 
 /obj/structure/soil/process()
 	var/dt = 10
+	if(swampweed_overgrow_at > 0 && world.time >= swampweed_overgrow_at)
+		new /obj/structure/flora/roguegrass/swampweed(get_turf(src))
+		qdel(src)
+		return
 	process_weeds(dt)
 	process_plant(dt)
 	process_soil(dt)
@@ -485,6 +493,8 @@ GLOBAL_LIST_EMPTY(soil_list)
 				. += span_info("Estimated time to maturity: [DisplayTimeText(adjusted_mature)] (at current growth rate).")
 		if(produce_ready)
 			. += span_info("It's ready for harvest.")
+			if(istype(plant, /datum/plant_def/swampweed) && swampweed_overgrow_at > 0)
+				. += span_warning("If left unharvested, it will grow into a wild thicket in [DisplayTimeText(max(0, swampweed_overgrow_at - world.time))].")
 	// Custom-growth structures sharing this soil: tree saplings, bush saplings, flower/herb seedlings.
 	// These don't use the standard soil.plant system, so their status is shown here instead.
 	if(!plant)
@@ -558,7 +568,7 @@ GLOBAL_LIST_EMPTY(soil_list)
 	if(blessed_time > 0)
 		. += span_good("The soil seems blessed.")
 	if(fertilized_time > 0)
-		. += span_good("The soil has special fertilizer mixed in.")
+		. += span_good("The soil has special fertilizer mixed in, doubling plant growth speed.")
 	if(pollination_time > 0)
 		. += span_good("The soil has been pollinated.")
 	// Growth bonus breakdown: visible to expert farmers and those with the seedknow trait.
@@ -573,6 +583,8 @@ GLOBAL_LIST_EMPTY(soil_list)
 				bonus_parts += "living light ([round(natural_bonuses["living_light"] * 100)]%)"
 			if(natural_bonuses["dendor_rune"] > 0)
 				bonus_parts += "Rune of Dendor ([round(natural_bonuses["dendor_rune"] * 100)]%)"
+			if(natural_bonuses["tilled"] > 0)
+				bonus_parts += "tilled soil ([round(natural_bonuses["tilled"] * 100)]%)"
 			. += span_good("Growth bonus: [round(natural_bonuses["total"] * 100)]% ([english_list(bonus_parts)].)") 
 
 #define BLESSING_WEED_DECAY_RATE 10 / (1 MINUTES)
@@ -638,8 +650,8 @@ GLOBAL_LIST_EMPTY(soil_list)
 		adjust_plant_health(dt * PLANT_BLESS_HEAL_RATE)
 
 /// Returns an associative list of additive growth bonuses from blessed soil (+20%), Living Light (+10%),
-/// and a nearby Rune of Dendor (+5%). Keys: "blessed", "living_light", "dendor_rune", "total" (capped at 35%).
-/// Multiple runes do not stack — only one rune's bonus is counted regardless of how many are in range.
+/// a nearby Rune of Dendor (+5%), and tilled soil (+5%). Keys: "blessed", "living_light", "dendor_rune", "tilled", "total" (capped at 40%).
+/// Multiple runes do not stack - only one rune's bonus is counted regardless of how many are in range.
 /obj/structure/soil/proc/get_natural_growth_bonuses()
 	var/blessed_bonus = (blessed_time > 0) ? 0.20 : 0.0
 	var/living_light_bonus = 0.0
@@ -651,12 +663,13 @@ GLOBAL_LIST_EMPTY(soil_list)
 	for(var/obj/structure/ritualcircle/dendor in range(5, src))
 		dendor_rune_bonus = 0.05
 		break
-	var/total = min(blessed_bonus + living_light_bonus + dendor_rune_bonus, 0.35)
-	return list("blessed" = blessed_bonus, "living_light" = living_light_bonus, "dendor_rune" = dendor_rune_bonus, "total" = total)
+	var/tilled_bonus = (tilled_time > 0) ? 0.05 : 0.0
+	var/total = min(blessed_bonus + living_light_bonus + dendor_rune_bonus + tilled_bonus, 0.40)
+	return list("blessed" = blessed_bonus, "living_light" = living_light_bonus, "dendor_rune" = dendor_rune_bonus, "tilled" = tilled_bonus, "total" = total)
 
 /// Returns the growth-speed multiplier from environmental factors only.
 /// Includes: tilling, fertilization, pollination, world traits, natural aura bonuses, and weed penalties.
-/// Does NOT require a plant — safe to call for tree/bush saplings and seedlings.
+/// Does NOT require a plant - safe to call for tree/bush saplings and seedlings.
 /obj/structure/soil/proc/get_environmental_growth_multiplier()
 	var/gm = 1.0
 	if(tilled_time > 0)
@@ -737,7 +750,7 @@ GLOBAL_LIST_EMPTY(soil_list)
 	if(has_world_trait(/datum/world_trait/dendor_drought))
 		growth_multiplier *= 0.4
 		nutriment_eat_mutliplier *= 2
-	// Natural growth bonuses: blessed soil (+20%), Living Light (+10%), Rune of Dendor (+5%) — additive, capped at 35%.
+	// Natural growth bonuses: blessed soil (+20%), Living Light (+10%), Rune of Dendor (+5%) - additive, capped at 35%.
 	var/list/natural_bonuses = get_natural_growth_bonuses()
 	if(natural_bonuses["total"] > 0)
 		growth_multiplier *= (1.0 + natural_bonuses["total"])
@@ -779,6 +792,8 @@ GLOBAL_LIST_EMPTY(soil_list)
 			produce_time -= plant.produce_time
 			produce_ready = TRUE
 			update_icon()
+			if(istype(plant, /datum/plant_def/swampweed) && swampweed_overgrow_at < 0)
+				swampweed_overgrow_at = world.time + (5 MINUTES)
 
 
 #define SOIL_WATER_DECAY_RATE 0.5 / (1 MINUTES)
@@ -823,6 +838,7 @@ GLOBAL_LIST_EMPTY(soil_list)
 /// Yields produce on its tile if it's ready for harvest
 /obj/structure/soil/proc/ruin_produce()
 	produce_ready = FALSE
+	swampweed_overgrow_at = -1
 	update_icon()
 
 /// Yields produce on its tile if it's ready for harvest
@@ -834,6 +850,7 @@ GLOBAL_LIST_EMPTY(soil_list)
 	for(var/i in 1 to spawn_amount)
 		new plant.produce_type(loc)
 	produce_ready = FALSE
+	swampweed_overgrow_at = -1
 	if(!plant.perennial)
 		if(is_legendary) //the user has legendary skill
 			growth_time = 0 //reset growth time

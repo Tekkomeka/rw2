@@ -1,7 +1,7 @@
 // Druid
 /obj/effect/proc_holder/spell/targeted/blesscrop
 	name = "Bless Crops"
-	desc = "Bless a targeted soil plot or tree. Druidic Trickery increases stored charges. Revives dead plants, gives them nutrition and water if low & boosts their growth. Blessed seed powder can expend all charges to bless up to five nearby planted soils at once."
+	desc = "Bless a targeted soil plot or tree. Druidic Trickery increases stored charges. Revives dead plants, gives them nutrition and water if low & boosts their growth. Blessed seed powder can bless up to five nearby planted soils at once."
 	range = 5
 	selection_type = "range"
 	overlay_state = "blesscrop"
@@ -302,8 +302,11 @@
 		target_tree = locate(/obj/structure/flora/roguetree) in target_turf
 	if(target_tree)
 		if(seed_source && get_dist(user, target_tree) > 1)
-			to_chat(user, span_warning("I must be right next to the tree to convert it with Dendor's blessing."))
-			return FALSE
+			// Druidic staff extends the conversion range to 2 tiles.
+			var/holding_druidic_staff = istype(user.get_active_held_item(), /obj/item/rogueweapon/woodstaff/druidic_staff) || istype(user.get_inactive_held_item(), /obj/item/rogueweapon/woodstaff/druidic_staff)
+			if(!holding_druidic_staff || get_dist(user, target_tree) > 2)
+				to_chat(user, span_warning("I must be right next to the tree to convert it with Dendor's blessing."))
+				return FALSE
 		if(seed_source && target_tree.reinvigorate_tree(user))
 			if(seed_source == user.get_active_held_item() || seed_source == user.get_inactive_held_item())
 				qdel(seed_source)
@@ -317,6 +320,18 @@
 		if(tree.bless_tree(user))
 			visible_message(span_green("[usr] invokes Dendor's favor upon [tree]."))
 			return TRUE
+
+	// Fey mushroom circle / mature bush — bless crops re-enables overgrowth timer if permanently trimmed.
+	var/obj/structure/mushroom_circle/fey/MC = istype(target_atom, /obj/structure/mushroom_circle/fey) ? target_atom : locate(/obj/structure/mushroom_circle/fey) in target_turf
+	if(MC && MC.active && MC.permanently_trimmed)
+		MC.receive_bless_crop()
+		visible_message(span_green("[usr] invokes Dendor's blessing upon [MC] — the fey energies stir anew!"))
+		return TRUE
+	var/obj/structure/bush_sapling/bush = istype(target_atom, /obj/structure/bush_sapling) ? target_atom : locate(/obj/structure/bush_sapling) in target_turf
+	if(bush && bush.stage == BUSHSAP_STAGE_MATURE && !bush.dead && bush.permanently_trimmed)
+		bush.receive_bless_crop()
+		visible_message(span_green("[usr] invokes Dendor's blessing upon [bush] — growth stirs anew!"))
+		return TRUE
 
 	to_chat(user, span_warning("That target cannot receive this blessing."))
 	return FALSE
@@ -659,17 +674,18 @@
 
 		var/turf/T = get_turf(target)
 
-		// Clean up branches and leaves from the old newtree.
-		// Mirrors the wise tree conversion in create_wise_tree.dm.
+		// Clean up branches from the old newtree. Leaves are left in place so
+		// they become natural foliage around the sanctified tree instead of leaving bare ground.
 		for(var/turf/adjacent in range(1, T))
 			for(var/obj/structure/flora/newbranch/B in adjacent)
 				qdel(B)
-			for(var/obj/structure/flora/newleaf/L in adjacent)
-				qdel(L)
 		var/turf/above = get_step_multiz(T, UP)
 		if(istype(above, /turf/open/transparent/openspace))
 			for(var/obj/structure/flora/newtree/upper_tree in above)
 				qdel(upper_tree)
+			// Spawn leaves on the upper turf to fill the void left by the removed trunk.
+			if(!locate(/obj/structure/flora/newleaf) in above)
+				new /obj/structure/flora/newleaf(above)
 
 		qdel(target)
 
