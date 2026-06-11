@@ -122,6 +122,7 @@
 		/datum/language/otavan,
 		/datum/language/etruscan,
 		/datum/language/gronnic,
+		/datum/language/rustlander,
 		/datum/language/aavnic,
 		/datum/language/abyssal,
 		/datum/language/merar

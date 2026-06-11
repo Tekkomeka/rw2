@@ -77,6 +77,17 @@ GLOBAL_LIST_INIT(origins, build_origins())
 	map_x = 283
 	map_y = 188
 
+/datum/origin/rustlander
+	name = "The Rustlands"
+	desc = "The Rustlands are a collection of locations centered around three fortresses that have been constructed on leylines across Psydonia. Rustlanders predominantly live in spiraling fortress-cities called Pyrgoi.	\
+	Dytikos Pyrgos is located north of Hammerhold, Kentrikos Pyrgos is located east of Otava, and Anatolikos Pyrgos is located somewhere near the Kazen Isles.	\
+	Surrounding the Pyrgoi are the Rustlands, a land of infectous beasts and malfunctioning artificer constructs from the wars of eld.	\
+	The Gentry aim to reclaim the lowermost levels of the megastructures in the name of the Psydonic Trinity."
+	origin_title = "Rustland"
+	origin_language = /datum/language/rustlander
+	map_x = 250
+	map_y = 100
+
 /datum/origin/avar
 	name = "Avar"
 	desc = "Avar is a land divided between the great Northern mountain ranges, the rolling grasslands of the Steppe, and the thick forests of the oncoming Taiga. It is home \
