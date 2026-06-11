@@ -62,6 +62,8 @@
 	var/list/resident_advclass
 	//a door name a skilled artisan can make 
 	var/doorname = null
+	// Non-pickable door, Still can use skeleton key.
+	var/verysecure = FALSE
 
 /obj/structure/mineral_door/onkick(mob/user)
 	if(isSwitchingStates)
@@ -640,6 +642,9 @@
 	if(door_opened || isSwitchingStates)
 		to_chat(user, "<span class='warning'>This cannot be picked while it is open.</span>")
 		return
+	if(verysecure) 
+		to_chat(user, "<span class='warning'>This lock is too complex to be picked, I will need the key.</span>")
+		return
 	if(!keylock)
 		return
 	if(lockbroken)
@@ -1048,6 +1053,16 @@
 	repair_cost_second = /obj/item/natural/stone
 	repair_skill = /datum/skill/craft/masonry
 	smeltresult = null
+
+/obj/structure/mineral_door/wood/donjon/reinforced
+	desc = "A reinforced door with a complex looking lock."
+	icon_state = "vaultdir"
+	base_state = "vaultjon"
+	keylock = TRUE
+	max_integrity = 3000
+	over_state = "vaultopen"
+	kickthresh = 50
+	verysecure = TRUE
 
 /obj/structure/mineral_door/wood/donjon/stone/attack_right(mob/user)
 	// Check for keys first (inherited from parent)
