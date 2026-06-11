@@ -1,6 +1,6 @@
 /obj/item/rogueweapon/pick
-	force = 17
-	force_wielded = 21
+	force = 20
+	force_wielded = 25
 	possible_item_intents = list(/datum/intent/pick/bad)
 	gripped_intents = list(/datum/intent/pick)
 	name = "iron pick"
@@ -13,7 +13,7 @@
 	max_integrity = 400
 	slot_flags = ITEM_SLOT_HIP
 	toolspeed = 1
-	associated_skill = /datum/skill/labor/mining
+	associated_skill = /datum/skill/combat/maces
 	smeltresult = /obj/item/ingot/iron
 	grid_width = 64
 	grid_height = 64
@@ -32,8 +32,8 @@
 /obj/item/rogueweapon/pick/steel
 	name = "steel pick"
 	desc = "With a reinforced handle and sturdy shaft, this is a superior tool for delving in the darkness."
-	force = 21
-	force_wielded = 28
+	force = 25
+	force_wielded = 30
 	icon_state = "steelpick"
 	possible_item_intents = list(/datum/intent/pick/bad)
 	gripped_intents = list(/datum/intent/pick)
@@ -43,7 +43,7 @@
 /obj/item/rogueweapon/pick/blacksteel
 	name = "blacksteel pick"
 	desc = "Glimmering with silver-y black, this is a pretigious tool for miners delving in the darkness."
-	force_wielded = 30
+	force_wielded = 35
 	icon_state = "blacksteelpick1"
 	item_state = "blacksteelpick1"
 	possible_item_intents = list(/datum/intent/pick)
