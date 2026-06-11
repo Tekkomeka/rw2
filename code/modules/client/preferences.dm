@@ -217,6 +217,8 @@ GLOBAL_LIST_EMPTY(chosen_names)
 	var/hide_unavailable_emotes = FALSE
 	var/hide_tongue_noise_warnings = FALSE
 	var/ghost_protection = FALSE
+	var/redflash_mode = 2
+
 	var/lastclass
 
 	var/uplink_spawn_loc = UPLINK_PDA
