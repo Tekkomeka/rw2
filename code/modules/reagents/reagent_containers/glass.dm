@@ -10,6 +10,7 @@
 	possible_item_intents = list(INTENT_POUR, INTENT_FILL, INTENT_SPLASH, INTENT_GENERIC)
 	resistance_flags = ACID_PROOF
 	var/closed = FALSE // DO NOT rely on this, use reagent_flags/spillable instead. Originally from /bottle, moved here to reduce istype() checks.
+	var/instant_fill = TRUE // If TRUE, non-sneak fill transfers the full volume instantly. Set FALSE for large containers like buckets and mortars.
 	var/spiked = FALSE // a singular unit floating at the top that will always be consumed first
 
 /datum/intent/fill
@@ -40,6 +41,17 @@
 	if(user.used_intent.type == INTENT_FILL)
 		if(ishuman(M))
 			var/mob/living/carbon/human/H = M
+			// Check if the targeted bodypart has any open, non-fracture bleeding wounds
+			var/obj/item/bodypart/targeted_bp = H.get_bodypart(user.zone_selected)
+			if(targeted_bp)
+				var/has_bleeding_wound = FALSE
+				for(var/datum/wound/W in targeted_bp.wounds)
+					if(!istype(W, /datum/wound/fracture) && W.bleed_rate > 0)
+						has_bleeding_wound = TRUE
+						break
+				if(has_bleeding_wound)
+					H.try_wound_bloodcollect(user, src)
+					return
 			H.try_milking(user, src)
 			return
 	if(!reagents || !reagents.total_volume)
@@ -166,6 +178,8 @@
 							span_notice("I pour [src] into [target]."))
 			if(poursounds)
 				playsound(user.loc,pick(poursounds), 100, TRUE)
+		// Large containers (instant_fill = FALSE) pour twice the amount per step when not sneaking; sneaking always transfers 1
+		var/transfer_amount = sneaking ? 1 : ((!instant_fill) ? amount_per_transfer_from_this * 2 : amount_per_transfer_from_this)
 		if(to_spike)
 			if(do_after(user, 8, target = target))
 				if(!reagents.total_volume)
@@ -176,26 +190,18 @@
 				target:spiked = TRUE
 				return
 		for(var/i in 1 to 11)
+			if(!reagents.total_volume)
+				break
+			if(target.reagents.holder_full())
+				break
 			if(do_after(user, 8, target = target))
-				if(!reagents.total_volume)
-					break
-				if(target.reagents.holder_full())
-					break
-				if(!reagents.trans_to(target, to_transfer, transfered_by = user))
-					reagents.reaction(target, TOUCH, to_transfer)
+				if(!reagents.trans_to(target, transfer_amount, transfered_by = user))
+					reagents.reaction(target, TOUCH, transfer_amount)
 			else
 				break
 		return
 
 	if(target.is_drainable() && (user.used_intent.type == /datum/intent/fill)) //A dispenser. Transfer FROM it TO us.
-		testing("attackobj3")
-		if(!target.reagents.total_volume)
-			to_chat(user, span_warning("[target] is empty!"))
-			return
-
-		if(reagents.holder_full())
-			to_chat(user, span_warning("[src] is full."))
-			return
 		var/sneaking = FALSE
 		var/to_transfer = amount_per_transfer_from_this
 		if(user.m_intent == MOVE_INTENT_SNEAK)
@@ -211,7 +217,7 @@
 				return
 		if(!sneaking)
 			user.visible_message(span_notice("[user] fills [src] with [target]."), \
-								span_notice("I fill [src] with [target]."))
+							span_notice("I fill [src] with [target]."))
 			if(fillsounds)
 				playsound(user.loc,pick(fillsounds), 100, TRUE)
 		if(to_spike)
@@ -223,19 +229,26 @@
 					target.reagents.reaction(src, TOUCH, to_transfer)
 				spiked = TRUE
 				return
+		if(!sneaking)
+			if(!do_after(user, 5, target = target))
+				return
+			if(!target.reagents.total_volume)
+				to_chat(user, span_warning("[target] is empty!"))
+				return
+			var/fill_amount = reagents.maximum_volume - reagents.total_volume
+			target.reagents.trans_to(src, fill_amount, transfered_by = user)
+			onfill(target, user, silent = TRUE)
+			return
 		for(var/i in 1 to 11)
+			if(reagents.holder_full())
+				break
+			if(!target.reagents.total_volume)
+				break
 			if(do_after(user, 8, target = target))
-				if(reagents.holder_full())
-					break
-				if(!target.reagents.total_volume)
-					break
 				target.reagents.trans_to(src, to_transfer, transfered_by = user)
 				onfill(target, user, silent = TRUE)
 			else
 				break
-
-
-		return
 
 	if(!isnull(reagents))
 		if(reagents.total_volume && user.used_intent.type == INTENT_SPLASH)
@@ -309,6 +322,8 @@
 
 /obj/item/reagent_containers/glass/bucket
 	name = "bucket"
+	instant_fill = FALSE
+	fillsounds = list('sound/items/fillcup.ogg')
 	desc = ""
 	icon = 'icons/roguetown/items/misc.dmi'
 	lefthand_file = 'modular/Neu_Food/icons/food_lefthand.dmi'
@@ -321,7 +336,7 @@
 	w_class = WEIGHT_CLASS_BULKY
 	force = 5
 	throwforce = 10
-	amount_per_transfer_from_this = 25
+	amount_per_transfer_from_this = 30
 	possible_transfer_amounts = list(25)
 	volume = 120
 	flags_inv = HIDEHAIR
